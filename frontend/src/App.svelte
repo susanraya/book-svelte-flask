@@ -50,10 +50,18 @@
         book svelte flask
       </p>
       <nav aria-label="App menu" class="flex flex-col gap-1">
-        <a href="/shelves" class={linkClass("/shelves")} onclick={(event) => follow(event, "/shelves")}>
+        <a
+          href="/shelves"
+          class={linkClass("/shelves")}
+          onclick={(event) => follow(event, "/shelves")}
+        >
           My Shelves
         </a>
-        <a href="/shelf-detail" class={linkClass("/shelf-detail")} onclick={(event) => follow(event, "/shelf-detail")}>
+        <a
+          href="/shelf-detail"
+          class={linkClass("/shelf-detail")}
+          onclick={(event) => follow(event, "/shelf-detail")}
+        >
           Shelf
         </a>
       </nav>

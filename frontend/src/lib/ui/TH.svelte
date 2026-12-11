@@ -9,4 +9,10 @@
   }: { class?: string; children?: Snippet; [key: string]: unknown } = $props();
 </script>
 
-<th {...rest} class={cx("px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500", className)}>{@render children?.()}</th>
+<th
+  {...rest}
+  class={cx(
+    "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500",
+    className,
+  )}>{@render children?.()}</th
+>

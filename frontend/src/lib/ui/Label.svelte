@@ -9,4 +9,6 @@
   }: { class?: string; children?: Snippet; [key: string]: unknown } = $props();
 </script>
 
-<label {...rest} class={cx("text-sm font-medium text-slate-700", className)}>{@render children?.()}</label>
+<label {...rest} class={cx("text-sm font-medium text-slate-700", className)}
+  >{@render children?.()}</label
+>

@@ -9,4 +9,9 @@
   }: { class?: string; children?: Snippet; [key: string]: unknown } = $props();
 </script>
 
-<div {...rest} class={cx("rounded-[var(--brand-radius)] border border-slate-200 bg-white shadow-sm", className)}>{@render children?.()}</div>
+<div
+  {...rest}
+  class={cx("rounded-[var(--brand-radius)] border border-slate-200 bg-white shadow-sm", className)}
+>
+  {@render children?.()}
+</div>

@@ -13,10 +13,12 @@ from flask_openapi3 import Info, OpenAPI
 
 from app import models  # noqa: F401 -- imported so the tables register before create_all
 from app.database import Base, engine
+from app.routes.api import bp as api_bp
 
 
 def create_app() -> OpenAPI:
     app = OpenAPI(__name__, info=Info(title="book svelte flask", version="1.0.0"))
+    app.register_api(api_bp)
 
     # The SPA runs on a different origin than the API, so the browser refuses its calls
     # unless that origin is allowed here. In development that is the Vite dev server;
@@ -28,7 +30,6 @@ def create_app() -> OpenAPI:
     # The scaffold ships no migrations, so the tables are created from the models on
     # startup. Replace this with Alembic before anything holds data worth keeping.
     Base.metadata.create_all(bind=engine)
-
 
     @app.get("/health")
     def health() -> dict[str, object]:

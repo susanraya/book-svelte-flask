@@ -1,6 +1,17 @@
 <script>
-  /* eslint-disable @typescript-eslint/no-unused-vars -- generated imports, matched generously */
-  import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, Icon, Input, Label, Tabs } from "@/lib/ui";
+  import {
+    Button,
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+    Empty,
+    Icon,
+    Input,
+    Label,
+    Tabs,
+  } from "@/lib/ui";
   import { brand } from "@/lib/brand";
   import { useNavigate } from "@/lib/navigate";
 
@@ -9,44 +20,92 @@
   const ink = brand.primaryColor;
   const paper = brand.backgroundColor;
   const muted = brand.neutralColor;
-  const line = 'rgba(23, 23, 23, 0.12)';
-  const tint = 'rgba(23, 23, 23, 0.04)';
-  const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
-  const num = 'font-variant-numeric: tabular-nums';
+  const line = "rgba(23, 23, 23, 0.12)";
+  const tint = "rgba(23, 23, 23, 0.04)";
+  const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const num = "font-variant-numeric: tabular-nums";
 
   const MAX_BOOKS_PER_SHELF = 50;
-  const shelf = { id: 'shf_7c21', name: 'Translated fiction', created_at: '4 Nov 2026' };
+  const shelf = { id: "shf_7c21", name: "Translated fiction", created_at: "4 Nov 2026" };
   const olderOnShelf = 42;
   const slots = Array.from({ length: MAX_BOOKS_PER_SHELF }, (_, i) => i);
   const filters = [
-    { key: 'all', label: 'All' },
-    { key: 'read', label: 'Read' },
-    { key: 'unread', label: 'Not read' }
+    { key: "all", label: "All" },
+    { key: "read", label: "Read" },
+    { key: "unread", label: "Not read" },
   ];
 
   let books = $state([
-    { id: 'bk_318', title: 'The Employees', author: 'Olga Ravn', is_read: false, created_at: '9 Dec 2026' },
-    { id: 'bk_311', title: 'Kairos', author: 'Jenny Erpenbeck', is_read: true, created_at: '6 Dec 2026' },
-    { id: 'bk_305', title: 'Whereabouts', author: 'Jhumpa Lahiri', is_read: false, created_at: '2 Dec 2026' },
-    { id: 'bk_298', title: 'Tomb of Sand', author: 'Geetanjali Shree', is_read: true, created_at: '28 Nov 2026' },
-    { id: 'bk_290', title: 'The Books of Jacob', author: 'Olga Tokarczuk', is_read: false, created_at: '24 Nov 2026' },
-    { id: 'bk_284', title: 'The Flowers of Buffoonery', author: 'Osamu Dazai', is_read: true, created_at: '19 Nov 2026' },
-    { id: 'bk_277', title: 'Heaven', author: 'Mieko Kawakami', is_read: true, created_at: '15 Nov 2026' },
-    { id: 'bk_271', title: 'Boulder', author: 'Eva Baltasar', is_read: false, created_at: '11 Nov 2026' }
+    {
+      id: "bk_318",
+      title: "The Employees",
+      author: "Olga Ravn",
+      is_read: false,
+      created_at: "9 Dec 2026",
+    },
+    {
+      id: "bk_311",
+      title: "Kairos",
+      author: "Jenny Erpenbeck",
+      is_read: true,
+      created_at: "6 Dec 2026",
+    },
+    {
+      id: "bk_305",
+      title: "Whereabouts",
+      author: "Jhumpa Lahiri",
+      is_read: false,
+      created_at: "2 Dec 2026",
+    },
+    {
+      id: "bk_298",
+      title: "Tomb of Sand",
+      author: "Geetanjali Shree",
+      is_read: true,
+      created_at: "28 Nov 2026",
+    },
+    {
+      id: "bk_290",
+      title: "The Books of Jacob",
+      author: "Olga Tokarczuk",
+      is_read: false,
+      created_at: "24 Nov 2026",
+    },
+    {
+      id: "bk_284",
+      title: "The Flowers of Buffoonery",
+      author: "Osamu Dazai",
+      is_read: true,
+      created_at: "19 Nov 2026",
+    },
+    {
+      id: "bk_277",
+      title: "Heaven",
+      author: "Mieko Kawakami",
+      is_read: true,
+      created_at: "15 Nov 2026",
+    },
+    {
+      id: "bk_271",
+      title: "Boulder",
+      author: "Eva Baltasar",
+      is_read: false,
+      created_at: "11 Nov 2026",
+    },
   ]);
 
   let seq = $state(400);
-  let filter = $state('all');
-  let title = $state('');
-  let author = $state('');
-  let titleError = $state('');
-  let authorError = $state('');
-  let formNotice = $state('');
-  let flash = $state('');
+  let filter = $state("all");
+  let title = $state("");
+  let author = $state("");
+  let titleError = $state("");
+  let authorError = $state("");
+  let formNotice = $state("");
+  let flash = $state("");
   let editingId = $state(null);
-  let editTitle = $state('');
-  let editAuthor = $state('');
-  let editError = $state('');
+  let editTitle = $state("");
+  let editAuthor = $state("");
+  let editError = $state("");
   let confirmId = $state(null);
   let loading = $state(false);
   let timer = null;
@@ -57,40 +116,43 @@
   const isFull = $derived(total >= MAX_BOOKS_PER_SHELF);
   const spaces = $derived(MAX_BOOKS_PER_SHELF - total);
   const visible = $derived(
-    filter === 'all' ? books : books.filter((b) => (filter === 'read' ? b.is_read : !b.is_read))
+    filter === "all" ? books : books.filter((b) => (filter === "read" ? b.is_read : !b.is_read)),
   );
   const countLine = $derived(
-    filter === 'all'
-      ? `${books.length} recent ${books.length === 1 ? 'book' : 'books'}, newest first.`
-      : filter === 'read'
+    filter === "all"
+      ? `${books.length} recent ${books.length === 1 ? "book" : "books"}, newest first.`
+      : filter === "read"
         ? `${visible.length} marked read of the ${books.length} most recent.`
-        : `${visible.length} still to read of the ${books.length} most recent.`
+        : `${visible.length} still to read of the ${books.length} most recent.`,
   );
 
   function addBook(e) {
     e.preventDefault();
     const t = title.trim();
     const a = author.trim();
-    titleError = t ? '' : 'Enter the book title.';
-    authorError = a ? '' : 'Enter the author.';
-    formNotice = '';
+    titleError = t ? "" : "Enter the book title.";
+    authorError = a ? "" : "Enter the author.";
+    formNotice = "";
     if (!t || !a) return;
     if (isFull) {
       formNotice = `This shelf is full. Delete a book to make room for "${t}".`;
       return;
     }
     seq += 1;
-    books = [{ id: 'bk_' + seq, title: t, author: a, is_read: false, created_at: 'Just now' }, ...books];
+    books = [
+      { id: "bk_" + seq, title: t, author: a, is_read: false, created_at: "Just now" },
+      ...books,
+    ];
     flash = `Added "${t}" to ${shelf.name}.`;
-    title = '';
-    author = '';
-    filter = 'all';
+    title = "";
+    author = "";
+    filter = "all";
   }
 
   function toggleRead(id) {
     books = books.map((b) => (b.id === id ? { ...b, is_read: !b.is_read } : b));
     const b = books.find((x) => x.id === id);
-    flash = `"${b.title}" is now marked ${b.is_read ? 'read' : 'not read'}.`;
+    flash = `"${b.title}" is now marked ${b.is_read ? "read" : "not read"}.`;
   }
 
   function startEdit(b) {
@@ -98,21 +160,21 @@
     editingId = b.id;
     editTitle = b.title;
     editAuthor = b.author;
-    editError = '';
+    editError = "";
   }
 
   function saveEdit(e) {
     e.preventDefault();
     if (!editTitle.trim() || !editAuthor.trim()) {
-      editError = 'Title and author are both required.';
+      editError = "Title and author are both required.";
       return;
     }
     books = books.map((b) =>
-      b.id === editingId ? { ...b, title: editTitle.trim(), author: editAuthor.trim() } : b
+      b.id === editingId ? { ...b, title: editTitle.trim(), author: editAuthor.trim() } : b,
     );
     flash = `Saved changes to "${editTitle.trim()}".`;
     editingId = null;
-    editError = '';
+    editError = "";
   }
 
   function removeBook(id) {
@@ -125,18 +187,18 @@
   function refresh() {
     if (loading) return;
     loading = true;
-    flash = '';
+    flash = "";
     clearTimeout(timer);
     timer = setTimeout(() => (loading = false), 700);
   }
 
   function focusTitle() {
-    const el = document.getElementById('book-title');
+    const el = document.getElementById("book-title");
     if (el) el.focus();
   }
 
   function onKeydown(e) {
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       editingId = null;
       confirmId = null;
     }
@@ -154,7 +216,7 @@
       <li>
         <button
           type="button"
-          onclick={() => navigate('shelves')}
+          onclick={() => navigate("shelves")}
           class="rounded-[4px] py-1 underline underline-offset-4 transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
           style="outline-color: {ink}">My shelves</button
         >
@@ -168,7 +230,9 @@
 
   <header class="mt-6 flex flex-wrap items-end justify-between gap-6">
     <div>
-      <h1 class="text-[24px] leading-tight" style="font-family: {brand.fontHeading}">{shelf.name}</h1>
+      <h1 class="text-[24px] leading-tight" style="font-family: {brand.fontHeading}">
+        {shelf.name}
+      </h1>
       <p class="mt-1 text-[14px]" style="color: {muted}; {num}">
         Shelf started {shelf.created_at}. Every shelf holds up to {MAX_BOOKS_PER_SHELF} books.
       </p>
@@ -183,12 +247,17 @@
         {/each}
       </div>
       <p class="text-[13px]" style="color: {muted}; {num}">
-        {total} of {MAX_BOOKS_PER_SHELF} spaces used{isFull ? '. Shelf is full' : `. ${spaces} free`}.
+        {total} of {MAX_BOOKS_PER_SHELF} spaces used{isFull
+          ? ". Shelf is full"
+          : `. ${spaces} free`}.
       </p>
     </div>
   </header>
 
-  <Card class="mt-8 rounded-[6px] border shadow-none" style="border-color: {line}; background: {paper}">
+  <Card
+    class="mt-8 rounded-[6px] border shadow-none"
+    style="border-color: {line}; background: {paper}"
+  >
     <CardHeader>
       <CardTitle class="text-[18px]" style="font-family: {brand.fontHeading}">Add a book</CardTitle>
       <CardDescription class="text-[14px]" style="color: {muted}">
@@ -209,14 +278,18 @@
         </p>
       {/if}
 
-      <form onsubmit={addBook} novalidate class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">
+      <form
+        onsubmit={addBook}
+        novalidate
+        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
+      >
         <div class="min-w-0">
           <Label for="book-title" class="block text-[13px] font-medium">Title</Label>
           <Input
             id="book-title"
             bind:value={title}
             placeholder="The Vegetarian"
-            aria-describedby={titleError ? 'book-title-error' : undefined}
+            aria-describedby={titleError ? "book-title-error" : undefined}
             class="mt-2 w-full rounded-[6px] border bg-transparent px-3 py-2 text-[16px] shadow-none {focus}"
             style="border-color: {titleError ? ink : line}; color: {ink}; outline-color: {ink}"
           />
@@ -232,7 +305,7 @@
             id="book-author"
             bind:value={author}
             placeholder="Han Kang"
-            aria-describedby={authorError ? 'book-author-error' : undefined}
+            aria-describedby={authorError ? "book-author-error" : undefined}
             class="mt-2 w-full rounded-[6px] border bg-transparent px-3 py-2 text-[16px] shadow-none {focus}"
             style="border-color: {authorError ? ink : line}; color: {ink}; outline-color: {ink}"
           />
@@ -247,7 +320,9 @@
             type="submit"
             disabled={isFull}
             class="mt-2 min-h-[44px] w-full rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-100 motion-reduce:transition-none sm:w-auto {focus}"
-            style="background: {isFull ? 'rgba(23, 23, 23, 0.08)' : ink}; color: {isFull ? muted : paper}; outline-color: {ink}"
+            style="background: {isFull ? 'rgba(23, 23, 23, 0.08)' : ink}; color: {isFull
+              ? muted
+              : paper}; outline-color: {ink}"
           >
             <Icon name="Plus" class="mr-1 h-4 w-4" aria-hidden="true" />
             Add to shelf
@@ -273,7 +348,7 @@
         <span class="flex-1">{flash}</span>
         <button
           type="button"
-          onclick={() => (flash = '')}
+          onclick={() => (flash = "")}
           aria-label="Dismiss this message"
           class="-my-2 flex h-11 w-11 items-center justify-center rounded-full transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
           style="outline-color: {ink}"
@@ -297,7 +372,7 @@
         style="border-color: {line}; color: {ink}; outline-color: {ink}"
       >
         <Icon name="Clock" class="mr-1 h-4 w-4" aria-hidden="true" />
-        {loading ? 'Refreshing' : 'Refresh list'}
+        {loading ? "Refreshing" : "Refresh list"}
       </Button>
     </div>
 
@@ -313,7 +388,8 @@
             <div class="flex animate-pulse items-center gap-4 motion-reduce:animate-none">
               <span class="h-10 w-[3px] rounded-[1px]" style="background: {tint}"></span>
               <span class="flex-1">
-                <span class="block h-4 w-48 rounded-[4px]" style="background: rgba(23,23,23,0.08)"></span>
+                <span class="block h-4 w-48 rounded-[4px]" style="background: rgba(23,23,23,0.08)"
+                ></span>
                 <span class="mt-2 block h-3 w-32 rounded-[4px]" style="background: {tint}"></span>
               </span>
               <span class="h-8 w-24 rounded-full" style="background: {tint}"></span>
@@ -337,7 +413,7 @@
               >
             {/snippet}
           </Empty>
-        {:else if filter === 'read'}
+        {:else if filter === "read"}
           <Empty
             title="None of these are read yet"
             description="Mark a book as read on the All view and it shows up here."
@@ -345,9 +421,10 @@
             {#snippet action()}
               <Button
                 type="button"
-                onclick={() => (filter = 'all')}
+                onclick={() => (filter = "all")}
                 class="min-h-[44px] rounded-full border bg-transparent px-6 text-[14px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
-                style="border-color: {line}; color: {ink}; outline-color: {ink}">Show all books</Button
+                style="border-color: {line}; color: {ink}; outline-color: {ink}"
+                >Show all books</Button
               >
             {/snippet}
           </Empty>
@@ -359,9 +436,10 @@
             {#snippet action()}
               <Button
                 type="button"
-                onclick={() => (filter = 'all')}
+                onclick={() => (filter = "all")}
                 class="min-h-[44px] rounded-full border bg-transparent px-6 text-[14px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
-                style="border-color: {line}; color: {ink}; outline-color: {ink}">Show all books</Button
+                style="border-color: {line}; color: {ink}; outline-color: {ink}"
+                >Show all books</Button
               >
             {/snippet}
           </Empty>
@@ -375,21 +453,29 @@
               <form onsubmit={saveEdit} novalidate class="py-6">
                 <div class="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <Label for="edit-title-{b.id}" class="block text-[13px] font-medium">Title</Label>
+                    <Label for="edit-title-{b.id}" class="block text-[13px] font-medium"
+                      >Title</Label
+                    >
                     <Input
                       id="edit-title-{b.id}"
                       bind:value={editTitle}
                       class="mt-2 w-full rounded-[6px] border bg-transparent px-3 py-2 text-[16px] shadow-none {focus}"
-                      style="border-color: {editError && !editTitle.trim() ? ink : line}; color: {ink}; outline-color: {ink}"
+                      style="border-color: {editError && !editTitle.trim()
+                        ? ink
+                        : line}; color: {ink}; outline-color: {ink}"
                     />
                   </div>
                   <div>
-                    <Label for="edit-author-{b.id}" class="block text-[13px] font-medium">Author</Label>
+                    <Label for="edit-author-{b.id}" class="block text-[13px] font-medium"
+                      >Author</Label
+                    >
                     <Input
                       id="edit-author-{b.id}"
                       bind:value={editAuthor}
                       class="mt-2 w-full rounded-[6px] border bg-transparent px-3 py-2 text-[16px] shadow-none {focus}"
-                      style="border-color: {editError && !editAuthor.trim() ? ink : line}; color: {ink}; outline-color: {ink}"
+                      style="border-color: {editError && !editAuthor.trim()
+                        ? ink
+                        : line}; color: {ink}; outline-color: {ink}"
                     />
                   </div>
                 </div>
@@ -402,7 +488,8 @@
                   <Button
                     type="submit"
                     class="min-h-[44px] rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 motion-reduce:transition-none {focus}"
-                    style="background: {ink}; color: {paper}; outline-color: {ink}">Save changes</Button
+                    style="background: {ink}; color: {paper}; outline-color: {ink}"
+                    >Save changes</Button
                   >
                   <Button
                     type="button"
@@ -441,11 +528,13 @@
                   <Button
                     type="button"
                     onclick={() => toggleRead(b.id)}
-                    aria-label={b.is_read ? `Mark "${b.title}" as not read` : `Mark "${b.title}" as read`}
+                    aria-label={b.is_read
+                      ? `Mark "${b.title}" as not read`
+                      : `Mark "${b.title}" as read`}
                     class="min-h-[44px] rounded-full border bg-transparent px-4 text-[13px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
                     style="border-color: {line}; color: {ink}; outline-color: {ink}"
                   >
-                    {b.is_read ? 'Mark not read' : 'Mark read'}
+                    {b.is_read ? "Mark not read" : "Mark read"}
                   </Button>
                   <Button
                     type="button"
@@ -485,13 +574,15 @@
                       type="button"
                       onclick={() => (confirmId = null)}
                       class="min-h-[44px] rounded-full border bg-transparent px-5 text-[13px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
-                      style="border-color: {line}; color: {ink}; outline-color: {ink}">Keep it</Button
+                      style="border-color: {line}; color: {ink}; outline-color: {ink}"
+                      >Keep it</Button
                     >
                     <Button
                       type="button"
                       onclick={() => removeBook(b.id)}
                       class="min-h-[44px] rounded-full px-5 text-[13px] transition-opacity duration-200 hover:opacity-80 motion-reduce:transition-none {focus}"
-                      style="background: {ink}; color: {paper}; outline-color: {ink}">Delete book</Button
+                      style="background: {ink}; color: {paper}; outline-color: {ink}"
+                      >Delete book</Button
                     >
                   </span>
                 </div>
@@ -501,7 +592,7 @@
         {/each}
       </ul>
 
-      {#if filter === 'all'}
+      {#if filter === "all"}
         <p class="border-t pt-4 text-[13px]" style="border-color: {line}; color: {muted}; {num}">
           {olderOnShelf} older books on this shelf were added before 11 Nov 2026.
         </p>
