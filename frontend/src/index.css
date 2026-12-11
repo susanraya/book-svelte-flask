@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --brand-primary: #2563eb;
-  --brand-accent: #7c3aed;
-  --brand-neutral: #64748b;
-  --brand-radius: 0.5rem;
-  --brand-font-heading: system-ui, sans-serif;
-  --brand-font-body: system-ui, sans-serif;
+  --brand-primary: #171717;
+  --brand-accent: #171717;
+  --brand-neutral: #737373;
+  --brand-radius: 6px;
+  --brand-font-heading: "Instrument Serif", "Instrument Serif Fallback";
+  --brand-font-body: Geist, "Geist Fallback";
   --brand-surface: #ffffff;
   --brand-border: #e2e8f0;
   --brand-fg: #0f172a;

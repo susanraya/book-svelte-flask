@@ -1,0 +1,507 @@
+<script>
+  /* eslint-disable @typescript-eslint/no-unused-vars -- generated imports, matched generously */
+  import { Badge, Button, Empty, Icon, Input, Label } from "@/lib/ui";
+  import { brand } from "@/lib/brand";
+  import { useNavigate } from "@/lib/navigate";
+
+  const navigate = useNavigate();
+
+  const MAX_BOOKS_PER_SHELF = 50;
+  const accountEmail = 'susan.raya@quorq.ai';
+
+  const line = brand.neutralColor + '3d';
+  const faint = brand.neutralColor + '1f';
+  const tint = brand.primaryColor + '0d';
+
+  let shelves = $state([
+    { id: 8, name: 'Night shift reading', created: '9 Dec 2026', books: 12, read: 5 },
+    { id: 7, name: 'Borrowed from Marta', created: '5 Dec 2026', books: 5, read: 2 },
+    { id: 6, name: 'Poetry, slowly', created: '28 Nov 2026', books: 0, read: 0 },
+    { id: 5, name: 'Fiction', created: '21 Nov 2026', books: 50, read: 31 },
+    { id: 4, name: 'Systems and databases', created: '14 Nov 2026', books: 18, read: 6 },
+    { id: 3, name: 'Finished in 2026', created: '30 Oct 2026', books: 41, read: 41 },
+    { id: 2, name: 'Essays and criticism', created: '17 Sep 2026', books: 27, read: 9 },
+    { id: 1, name: 'Lisbon trip 2026', created: '2 Aug 2026', books: 3, read: 3 }
+  ]);
+
+  let newName = $state('');
+  let createError = $state('');
+  let query = $state('');
+  let notice = $state('');
+  let editingId = $state(null);
+  let editName = $state('');
+  let editError = $state('');
+  let confirmId = $state(null);
+  let loading = $state(false);
+  let sync = $state('ok');
+  let lastSynced = $state('14:26');
+  let justCreatedId = $state(null);
+  let nextId = 9;
+  let syncClock = 0;
+
+  const visible = $derived(
+    shelves.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase()))
+  );
+  const totalBooks = $derived(shelves.reduce((n, s) => n + s.books, 0));
+
+  function checkName(name, ignoreId) {
+    const v = name.trim();
+    if (!v) return 'Give the shelf a name. An empty name will not save.';
+    if (v.length > 100)
+      return 'That name is ' + v.length + ' characters. Shelf names are at most 100.';
+    const clash = shelves.find(
+      (s) => s.id !== ignoreId && s.name.toLowerCase() === v.toLowerCase()
+    );
+    if (clash) return 'That name is taken. You already have a shelf called "' + clash.name + '".';
+    return '';
+  }
+
+  function createShelf(event) {
+    event.preventDefault();
+    const problem = checkName(newName, null);
+    if (problem) {
+      createError = problem;
+      return;
+    }
+    const name = newName.trim();
+    const shelf = { id: nextId++, name, created: '12 Dec 2026', books: 0, read: 0 };
+    shelves = [shelf, ...shelves];
+    justCreatedId = shelf.id;
+    createError = '';
+    newName = '';
+    query = '';
+    notice = '"' + name + '" is on your list. Open it to add the first book.';
+    setTimeout(() => (justCreatedId = null), 1400);
+  }
+
+  function startRename(shelf) {
+    editingId = shelf.id;
+    editName = shelf.name;
+    editError = '';
+    confirmId = null;
+    notice = '';
+  }
+
+  function saveRename(event, shelf) {
+    event.preventDefault();
+    const problem = checkName(editName, shelf.id);
+    if (problem) {
+      editError = problem;
+      return;
+    }
+    const was = shelf.name;
+    shelves = shelves.map((s) => (s.id === shelf.id ? { ...s, name: editName.trim() } : s));
+    notice = '"' + was + '" is now called "' + editName.trim() + '".';
+    editingId = null;
+    editError = '';
+  }
+
+  function removeShelf(shelf) {
+    shelves = shelves.filter((s) => s.id !== shelf.id);
+    confirmId = null;
+    notice =
+      'Deleted "' +
+      shelf.name +
+      '"' +
+      (shelf.books ? ' and the ' + shelf.books + ' books on it.' : '.');
+  }
+
+  function refresh() {
+    loading = true;
+    notice = '';
+    syncClock += 1;
+    const willFail = syncClock % 3 === 0;
+    setTimeout(() => {
+      loading = false;
+      if (willFail) {
+        sync = 'stale';
+      } else {
+        sync = 'ok';
+        lastSynced = 'just now';
+      }
+    }, 800);
+  }
+
+  function focusNameField() {
+    const el = document.getElementById('new-shelf-name');
+    if (el) el.focus();
+  }
+</script>
+
+<div
+  class="min-h-screen"
+  style="background-color: {brand.backgroundColor}; color: {brand.primaryColor}; font-family: {brand.fontBody};"
+>
+  <div class="mx-auto w-full max-w-[1024px] px-6 py-10">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 class="text-[24px] leading-tight" style="font-family: {brand.fontHeading};">
+          My shelves
+        </h1>
+        <p class="mt-2 text-[14px] leading-relaxed" style="color: {brand.neutralColor};">
+          Signed in as {accountEmail}. These are your shelves only, and no one else can reach them.
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <Button
+          onclick={refresh}
+          disabled={loading}
+          class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+        >
+          {loading ? 'Refreshing' : 'Refresh'}
+        </Button>
+        <Button
+          onclick={() => navigate('sign-in')}
+          class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+        >
+          Sign out
+        </Button>
+      </div>
+    </div>
+
+    <section
+      class="mt-10 border p-6"
+      style="border-color: {line}; border-radius: 6px; background-color: {brand.backgroundColor};"
+      aria-labelledby="new-shelf-heading"
+    >
+      <h2 id="new-shelf-heading" class="text-[21px]" style="font-family: {brand.fontHeading};">
+        Start a new shelf
+      </h2>
+      <form class="mt-4" onsubmit={createShelf} novalidate>
+        <div class="flex flex-wrap items-end gap-4">
+          <div class="min-w-[240px] flex-1">
+            <Label for="new-shelf-name" class="text-[13px] font-medium">Shelf name</Label>
+            <p class="mt-1 text-[13px]" style="color: {brand.neutralColor};">
+              Up to 100 characters, and different from your other shelf names.
+            </p>
+            <Input
+              id="new-shelf-name"
+              bind:value={newName}
+              placeholder="Winter re-reads"
+              aria-invalid={createError ? 'true' : 'false'}
+              aria-describedby={createError ? 'new-shelf-error' : 'new-shelf-count'}
+              class="mt-2 h-11 w-full border px-3 text-[16px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style="border-color: {createError ? brand.primaryColor : line}; border-radius: 6px; background-color: {brand.backgroundColor}; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+            />
+          </div>
+          <Button
+            type="submit"
+            class="h-11 rounded-full px-6 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
+          >
+            Create shelf
+          </Button>
+        </div>
+        <div class="mt-2 flex flex-wrap items-start justify-between gap-2" aria-live="polite">
+          {#if createError}
+            <p id="new-shelf-error" class="flex items-start gap-2 text-[13px] font-medium">
+              <Icon name="AlertCircle" class="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{createError}</span>
+            </p>
+          {:else}
+            <span class="text-[13px]" style="color: {brand.neutralColor};">
+              No limit on how many shelves you keep.
+            </span>
+          {/if}
+          <span
+            id="new-shelf-count"
+            class="tabular-nums text-[13px]"
+            style="color: {newName.length > 100 ? brand.primaryColor : brand.neutralColor};"
+          >
+            {newName.length}/100
+          </span>
+        </div>
+      </form>
+    </section>
+
+    <div aria-live="polite">
+      {#if notice}
+        <div
+          class="mt-4 flex items-start gap-3 border px-4 py-3 text-[14px] transition-opacity duration-300 ease-in-out motion-reduce:transition-none"
+          style="border-color: {line}; border-radius: 6px; background-color: {tint};"
+        >
+          <Icon name="CheckCircle" class="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
+          <p class="flex-1">{notice}</p>
+          <button
+            type="button"
+            aria-label="Dismiss this message"
+            onclick={() => (notice = '')}
+            class="-m-2 grid h-11 w-11 place-items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            style="outline-color: {brand.primaryColor};"
+          >
+            <Icon name="X" class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      {/if}
+
+      {#if sync === 'stale'}
+        <div
+          class="mt-4 flex flex-wrap items-center gap-3 border border-dashed px-4 py-3 text-[14px]"
+          style="border-color: {brand.neutralColor}; border-radius: 6px;"
+        >
+          <Icon name="AlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <p class="flex-1">
+            The server did not answer the last refresh. This is your list as it stood at {lastSynced},
+            and nothing you typed has been lost.
+          </p>
+          <Button
+            onclick={refresh}
+            class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+          >
+            Try again
+          </Button>
+        </div>
+      {/if}
+    </div>
+
+    <section class="mt-10" aria-labelledby="shelves-heading">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="shelves-heading" class="text-[21px]" style="font-family: {brand.fontHeading};">
+            Your shelves
+          </h2>
+          <p class="mt-1 tabular-nums text-[13px]" style="color: {brand.neutralColor};">
+            {shelves.length} shelves, {totalBooth(0)}
+          </p>
+        </div>
+        <div class="w-full sm:w-[260px]">
+          <Label for="shelf-search" class="sr-only">Search your shelves by name</Label>
+          <div class="relative">
+            <Icon
+              name="Search"
+              class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              id="shelf-search"
+              bind:value={query}
+              placeholder="Search shelf names"
+              class="h-11 w-full border pl-9 pr-3 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style="border-color: {line}; border-radius: 6px; background-color: {brand.backgroundColor}; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+            />
+          </div>
+        </div>
+      </div>
+
+      {#if loading}
+        <ul class="mt-6" aria-label="Loading your shelves">
+          {#each [0, 1, 2, 3] as row (row)}
+            <li
+              class="flex items-center justify-between gap-4 border-t py-5 first:border-t-0"
+              style="border-color: {line};"
+            >
+              <div class="flex-1 space-y-2">
+                <div
+                  class="h-4 w-48 animate-pulse rounded motion-reduce:animate-none"
+                  style="background-color: {faint};"
+                ></div>
+                <div
+                  class="h-3 w-64 animate-pulse rounded motion-reduce:animate-none"
+                  style="background-color: {faint};"
+                ></div>
+              </div>
+              <div
+                class="h-4 w-24 animate-pulse rounded-full motion-reduce:animate-none"
+                style="background-color: {faint};"
+              ></div>
+            </li>
+          {/each}
+        </ul>
+      {:else if shelves.length === 0}
+        <div class="mt-6 border border-dashed py-6" style="border-color: {line}; border-radius: 6px;">
+          <Empty
+            title="Nothing on the shelf list yet"
+            description="Shelves are how you group books: one for fiction, one for what you borrowed, one for the trip. Name the first one and it shows up here."
+          >
+            {#snippet action()}
+              <Button
+                onclick={focusNameField}
+                class="h-11 rounded-full px-6 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
+              >
+                Name your first shelf
+              </Button>
+            {/snippet}
+          </Empty>
+        </div>
+      {:else if visible.length === 0}
+        <div class="mt-6 border border-dashed py-6" style="border-color: {line}; border-radius: 6px;">
+          <Empty
+            title={'No shelf called "' + query.trim() + '"'}
+            description="None of your shelf names contain that text. Clear the search to see all of them, or create a shelf with this name."
+          >
+            {#snippet action()}
+              <Button
+                onclick={() => (query = '')}
+                class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+              >
+                Clear search
+              </Button>
+            {/snippet}
+          </Empty>
+        </div>
+      {:else}
+        <ul class="mt-4">
+          {#each visible as shelf (shelf.id)}
+            <li
+              class="border-t transition-colors duration-300 ease-in-out first:border-t-0 motion-reduce:transition-none"
+              style="border-color: {line}; background-color: {justCreatedId === shelf.id ? tint : 'transparent'};"
+            >
+              {#if editingId === shelf.id}
+                <form class="px-2 py-5" onsubmit={(e) => saveRename(e, shelf)} novalidate>
+                  <Label for={'rename-' + shelf.id} class="text-[13px] font-medium">
+                    New name for "{shelf.name}"
+                  </Label>
+                  <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <Input
+                      id={'rename-' + shelf.id}
+                      bind:value={editName}
+                      aria-invalid={editError ? 'true' : 'false'}
+                      aria-describedby={editError ? 'rename-error-' + shelf.id : undefined}
+                      class="h-11 min-w-[220px] flex-1 border px-3 text-[16px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="border-color: {editError ? brand.primaryColor : line}; border-radius: 6px; background-color: {brand.backgroundColor}; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+                    />
+                    <Button
+                      type="submit"
+                      class="h-11 rounded-full px-5 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
+                    >
+                      Save name
+                    </Button>
+                    <Button
+                      onclick={() => { editingId = null; editError = ''; }}
+                      class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                  <div class="mt-2 flex flex-wrap justify-between gap-2" aria-live="polite">
+                    {#if editError}
+                      <p
+                        id={'rename-error-' + shelf.id}
+                        class="flex items-start gap-2 text-[13px] font-medium"
+                      >
+                        <Icon name="AlertCircle" class="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{editError}</span>
+                      </p>
+                    {:else}
+                      <span class="text-[13px]" style="color: {brand.neutralColor};">
+                        The books on this shelf stay where they are.
+                      </span>
+                    {/if}
+                    <span class="tabular-nums text-[13px]" style="color: {brand.neutralColor};">
+                      {editName.length}/100
+                    </span>
+                  </div>
+                </form>
+              {:else if confirmId === shelf.id}
+                <div class="flex flex-wrap items-center gap-4 px-2 py-5">
+                  <p class="min-w-[240px] flex-1 text-[14px]">
+                    Delete "{shelf.name}"{shelf.books
+                      ? ' and the ' + shelf.books + ' books on it'
+                      : ''}? This cannot be undone.
+                  </p>
+                  <Button
+                    onclick={() => removeShelf(shelf)}
+                    class="h-11 rounded-full px-5 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
+                  >
+                    Yes, delete shelf
+                  </Button>
+                  <Button
+                    onclick={() => (confirmId = null)}
+                    class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+                  >
+                    Keep it
+                  </Button>
+                </div>
+              {:else}
+                <div class="flex flex-wrap items-center gap-4 px-2 py-4">
+                  <div class="min-w-[200px] flex-1">
+                    <button
+                      type="button"
+                      onclick={() => navigate('shelf-detail')}
+                      class="flex items-center gap-2 text-left text-[16px] font-medium underline-offset-4 transition-colors duration-200 ease-in-out hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="outline-color: {brand.primaryColor};"
+                    >
+                      {shelf.name}
+                      <Icon name="ChevronRight" class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <p class="mt-1 flex flex-wrap items-center gap-2 tabular-nums text-[13px]" style="color: {brand.neutralColor};">
+                      <span>Added {shelf.created}</span>
+                      <span aria-hidden="true">/</span>
+                      <span>
+                        {shelf.books} of {MAX_BOOKS_PER_SHELF} books, {shelf.read} read
+                      </span>
+                      {#if shelf.books === MAX_BOOKS_PER_SHELF}
+                        <Badge
+                          class="rounded-full border px-2 py-0.5 text-[13px] font-medium"
+                          style="border-color: {brand.primaryColor}; color: {brand.primaryColor};"
+                        >
+                          Shelf full
+                        </Badge>
+                      {:else if shelf.books === 0}
+                        <Badge
+                          class="rounded-full border px-2 py-0.5 text-[13px]"
+                          style="border-color: {line}; color: {brand.neutralColor};"
+                        >
+                          No books yet
+                        </Badge>
+                      {/if}
+                    </p>
+                  </div>
+
+                  <span class="hidden items-end gap-px md:flex" aria-hidden="true">
+                    {#each Array(MAX_BOOKS_PER_SHELF) as _, i}
+                      <span
+                        class="w-[2px]"
+                        style="height: {i < shelf.books ? (i % 3 === 0 ? '18px' : '14px') : '8px'}; background-color: {i < shelf.read
+                          ? brand.primaryColor
+                          : i < shelf.books
+                            ? brand.neutralColor
+                            : faint};"
+                      ></span>
+                    {/each}
+                  </span>
+
+                  <div class="flex items-center gap-2">
+                    <Button
+                      onclick={() => startRename(shelf)}
+                      class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      onclick={() => { confirmId = shelf.id; editingId = null; notice = ''; }}
+                      class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+
+    <footer
+      class="mt-10 border-t pt-6 text-[13px] leading-relaxed"
+      style="border-color: {line}; color: {brand.neutralColor};"
+    >
+      <p>
+        book svelte flask. Every shelf and book here belongs to {accountEmail} alone. Each shelf holds
+        up to {MAX_BOOKS_PER_SHELF} books. Synced {lastSynced === 'just now' ? 'just now' : 'at ' + lastSynced}.
+      </p>
+    </footer>
+  </div>
+</div>
