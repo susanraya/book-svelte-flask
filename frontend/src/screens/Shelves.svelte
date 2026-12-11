@@ -3,6 +3,8 @@
   import { Badge, Button, Empty, Icon, Input, Label } from "@/lib/ui";
   import { brand } from "@/lib/brand";
   import { useNavigate } from "@/lib/navigate";
+  import { api } from "@/api/client";
+  import { clearSessionToken } from "@/lib/api";
 
   const navigate = useNavigate();
 
@@ -38,6 +40,7 @@
   let justCreatedId = $state(null);
   let nextId = 9;
   let syncClock = 0;
+  let signingOut = $state(false);
 
   const visible = $derived(
     shelves.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase())),
@@ -126,6 +129,14 @@
     const el = document.getElementById("new-shelf-name");
     if (el) el.focus();
   }
+
+  async function signOut() {
+    signingOut = true;
+    await api.POST("/auth/logout");
+    clearSessionToken();
+    signingOut = false;
+    navigate("sign-in");
+  }
 </script>
 
 <div
@@ -152,11 +163,12 @@
           {loading ? "Refreshing" : "Refresh"}
         </Button>
         <Button
-          onclick={() => navigate("sign-in")}
-          class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          onclick={signOut}
+          disabled={signingOut}
+          class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
           style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
         >
-          Sign out
+          {signingOut ? "Signing out" : "Sign out"}
         </Button>
       </div>
     </div>
@@ -266,7 +278,7 @@
             Your shelves
           </h2>
           <p class="mt-1 tabular-nums text-[13px]" style="color: {brand.neutralColor};">
-            {shelves.length} shelves, {totalBooth(0)}
+            {shelves.length} shelves, {totalBooks} books
           </p>
         </div>
         <div class="w-full sm:w-[260px]">

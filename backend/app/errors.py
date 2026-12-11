@@ -30,3 +30,9 @@ INVALID_CREDENTIALS = ErrorCode(
     code="invalid_credentials",
     message="Invalid credentials.",
 )
+
+UNAUTHORIZED = ErrorCode(
+    status=401,
+    code="unauthorized",
+    message="A valid session is required.",
+)

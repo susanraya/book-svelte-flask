@@ -7,6 +7,7 @@ import { go } from "./lib/router.svelte";
 
 describe("App", () => {
   it("renders a screen inside the app shell and shows its menu", async () => {
+    window.localStorage.setItem("session_token", crypto.randomUUID());
     go("/shelves");
     const { container } = render(App);
     await tick();

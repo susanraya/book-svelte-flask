@@ -9,8 +9,15 @@ API spec; the behaviour does not exist yet.
 from flask_openapi3 import APIBlueprint
 from pydantic import BaseModel
 
-from app.auth.service import AuthError, login, signup
-from app.schemas import ErrorOut, LoginRequest, LoginResponse, SignupRequest, SignupResponse
+from app.auth.service import AuthError, bearer_token_from_header, login, logout, signup
+from app.schemas import (
+    ErrorOut,
+    LoginRequest,
+    LoginResponse,
+    LogoutResponse,
+    SignupRequest,
+    SignupResponse,
+)
 from app.stubs import not_implemented
 
 bp = APIBlueprint("api", __name__)
@@ -50,10 +57,16 @@ def post_auth_login(body: LoginRequest):
     )
 
 
-@bp.post("/auth/logout")
-def post_auth_logout() -> dict[str, str]:
+@bp.post("/auth/logout", responses={200: LogoutResponse, 401: ErrorOut})
+def post_auth_logout():
     """End the current session by revoking the bearer token."""
-    return not_implemented("POST /auth/logout")
+    token = bearer_token_from_header()
+    try:
+        logout(token)
+    except AuthError as exc:
+        err = exc.error_code
+        return ErrorOut(error=err.code, message=err.message).model_dump(), err.status
+    return LogoutResponse(status="signed_out").model_dump(), 200
 
 
 @bp.get("/shelves")

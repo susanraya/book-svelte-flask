@@ -1,11 +1,14 @@
-"""Signup service: validation, duplicate-email check, password hashing, session start."""
+"""Auth service: signup, login, logout and the shared session check."""
 
 from __future__ import annotations
 
+import os
 import secrets
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
+from flask import request
 from sqlalchemy import select
 
 from app.database import SessionLocal
@@ -13,9 +16,14 @@ from app.errors import (
     EMAIL_ALREADY_REGISTERED,
     EMAIL_AND_PASSWORD_REQUIRED,
     INVALID_CREDENTIALS,
+    UNAUTHORIZED,
     ErrorCode,
 )
 from app.models import Session, User
+
+# How long a session stays live after it is issued. Past this, the shared auth
+# check refuses the token the same way it refuses a revoked one (NFR-003).
+SESSION_TIMEOUT_MINUTES = int(os.getenv("SESSION_TIMEOUT_MINUTES", "60"))
 
 
 class AuthError(Exception):
@@ -101,3 +109,62 @@ def login(email: str | None, raw_credential: str | None) -> LoginResult:
         db.commit()
 
         return LoginResult(user_id=user.id, email=user.email, session_token=token)
+
+
+def bearer_token_from_header() -> str | None:
+    """The bearer token carried in the current request's Authorization header, if any."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    token = header[len("Bearer ") :].strip()
+    return token or None
+
+
+def _as_utc(value: datetime) -> datetime:
+    """SQLite drops tzinfo on round-trip; treat a naive value as UTC, as it was stored."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _is_live(session: Session, *, now: datetime) -> bool:
+    if session.revoked_at is not None:
+        return False
+    expires_at = _as_utc(session.created_at) + timedelta(minutes=SESSION_TIMEOUT_MINUTES)
+    return now <= expires_at
+
+
+def authenticate(token: str | None) -> User:
+    """The signed-in user for `token`, or raise AuthError(UNAUTHORIZED).
+
+    The shared check every protected endpoint uses: a missing, unknown, revoked or
+    expired token is refused the same way, per NFR-003.
+    """
+    if not token:
+        raise AuthError(UNAUTHORIZED)
+
+    with SessionLocal() as db:
+        session = db.scalar(select(Session).where(Session.token == token))
+        if session is None or not _is_live(session, now=datetime.now(UTC)):
+            raise AuthError(UNAUTHORIZED)
+
+        user = db.get(User, session.user_id)
+        if user is None:
+            raise AuthError(UNAUTHORIZED)
+        return user
+
+
+def logout(token: str | None) -> None:
+    """End the live session for `token`, or raise AuthError(UNAUTHORIZED).
+
+    A missing, unknown, already-revoked or expired token is refused: there is no
+    live session to end.
+    """
+    if not token:
+        raise AuthError(UNAUTHORIZED)
+
+    with SessionLocal() as db:
+        session = db.scalar(select(Session).where(Session.token == token))
+        if session is None or not _is_live(session, now=datetime.now(UTC)):
+            raise AuthError(UNAUTHORIZED)
+
+        session.revoked_at = datetime.now(UTC)
+        db.commit()

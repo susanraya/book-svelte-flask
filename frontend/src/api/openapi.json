@@ -133,6 +133,26 @@
         "summary": "End the current session by revoking the bearer token.",
         "operationId": "api_post_auth_logout_auth_logout_post",
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -535,6 +555,20 @@
           }
         },
         "description": "Body of POST /auth/login."
+      },
+      "LogoutResponse": {
+        "title": "LogoutResponse",
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "description": "Body returned by POST /auth/logout: confirms the session has been ended."
       },
       "ValidationErrorModel": {
         "title": "ValidationErrorModel",

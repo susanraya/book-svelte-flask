@@ -223,6 +223,14 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * LogoutResponse
+         * @description Body returned by POST /auth/logout: confirms the session has been ended.
+         */
+        LogoutResponse: {
+            /** Status */
+            status: string;
+        };
         /** ValidationErrorModel */
         ValidationErrorModel: {
             /**
@@ -371,6 +379,24 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {

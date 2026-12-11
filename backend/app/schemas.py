@@ -42,3 +42,9 @@ class LoginResponse(BaseModel):
     user_id: str
     email: str
     session_token: str
+
+
+class LogoutResponse(BaseModel):
+    """Body returned by POST /auth/logout: confirms the session has been ended."""
+
+    status: str
