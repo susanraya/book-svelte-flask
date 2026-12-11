@@ -48,3 +48,58 @@ class LogoutResponse(BaseModel):
     """Body returned by POST /auth/logout: confirms the session has been ended."""
 
     status: str
+
+
+class ShelfOut(BaseModel):
+    """A single shelf owned by the signed-in person."""
+
+    id: str
+    name: str
+
+
+class ShelfListResponse(BaseModel):
+    """Body returned by GET /shelves: only the signed-in person's own shelves."""
+
+    shelves: list[ShelfOut]
+
+
+class ShelfCreateRequest(BaseModel):
+    """Body of POST /shelves."""
+
+    name: str
+
+
+class ShelfRenameRequest(BaseModel):
+    """Body of PATCH /shelves/{shelf_id}."""
+
+    name: str
+
+
+class BookOut(BaseModel):
+    """A single book on a shelf, as shown in a shelf's book list."""
+
+    id: str
+    title: str
+    author: str
+    is_read: bool
+
+
+class ShelfBooksResponse(BaseModel):
+    """Body returned by GET /shelves/{shelf_id}/books: the shelf's books, newest first."""
+
+    books: list[BookOut]
+
+
+class BookCreateRequest(BaseModel):
+    """Body of POST /shelves/{shelf_id}/books."""
+
+    title: str
+    author: str
+
+
+class BookUpdateRequest(BaseModel):
+    """Body of PATCH /books/{book_id}: title and author are required; is_read toggles."""
+
+    title: str
+    author: str
+    is_read: bool | None = None

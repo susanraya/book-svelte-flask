@@ -36,3 +36,33 @@ UNAUTHORIZED = ErrorCode(
     code="unauthorized",
     message="A valid session is required.",
 )
+
+SHELF_NOT_FOUND = ErrorCode(
+    status=404,
+    code="shelf_not_found",
+    message="Shelf not found.",
+)
+
+BOOK_NOT_FOUND = ErrorCode(
+    status=404,
+    code="book_not_found",
+    message="Book not found.",
+)
+
+INVALID_SHELF_NAME = ErrorCode(
+    status=400,
+    code="invalid_shelf_name",
+    message="Shelf name must be between 1 and 100 characters.",
+)
+
+SHELF_NAME_TAKEN = ErrorCode(
+    status=409,
+    code="shelf_name_taken",
+    message="That shelf name is already taken.",
+)
+
+TITLE_AND_AUTHOR_REQUIRED = ErrorCode(
+    status=400,
+    code="title_and_author_required",
+    message="Title and author are required.",
+)

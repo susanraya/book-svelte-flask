@@ -68,7 +68,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the signed-in person's shelves. */
+        /** List the signed-in person's shelves (AC-010): only shelves they created, newest first. */
         get: operations["api_get_shelves_shelves_get"];
         put?: never;
         /**
@@ -92,13 +92,13 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a shelf and cascade-delete its books. Returns 'not found' if not owned. */
+        /** Delete a shelf and cascade-delete its books. Returns 'not found' if not owned (AC-012). */
         delete: operations["api_delete_shelves_by_shelf_id_shelves__shelf_id__delete"];
         options?: never;
         head?: never;
         /**
          * Rename a shelf under the same length and uniqueness rules. Returns 'not found' if not
-         * @description owned.
+         * @description owned (AC-012).
          */
         patch: operations["api_patch_shelves_by_shelf_id_shelves__shelf_id__patch"];
         trace?: never;
@@ -112,13 +112,13 @@ export interface paths {
         };
         /**
          * List books on a shelf newest-first with title, author and read status. Returns 'not found'
-         * @description if not owned.
+         * @description if not owned (AC-011): nothing about the shelf or its books is revealed.
          */
         get: operations["api_get_shelves_by_shelf_id_books_shelves__shelf_id__books_get"];
         put?: never;
         /**
-         * Add a book with required title and author as not-read. Returns 'shelf full' when at
-         * @description MAX_BOOKS_PER_SHELF, 'title and author are required' when missing, 'not found' if not owned.
+         * Add a book with required title and author as not-read. Returns 'title and author are
+         * @description required' when missing, 'not found' if the shelf is not owned (AC-012).
          */
         post: operations["api_post_shelves_by_shelf_id_books_shelves__shelf_id__books_post"];
         delete?: never;
@@ -137,13 +137,13 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a book from its shelf. Returns 'not found' if not owned. */
+        /** Delete a book from its shelf. Returns 'not found' if not owned (AC-012). */
         delete: operations["api_delete_books_by_book_id_books__book_id__delete"];
         options?: never;
         head?: never;
         /**
          * Edit a book's title and author (both required) and/or toggle is_read. Book stays on its
-         * @description shelf. Returns 'not found' if not owned, 'title and author are required' when cleared.
+         * @description shelf. Returns 'not found' if not owned (AC-012), 'title and author are required' when<br/>cleared.
          */
         patch: operations["api_patch_books_by_book_id_books__book_id__patch"];
         trace?: never;
@@ -230,6 +230,87 @@ export interface components {
         LogoutResponse: {
             /** Status */
             status: string;
+        };
+        /**
+         * ShelfListResponse
+         * @description Body returned by GET /shelves: only the signed-in person's own shelves.
+         */
+        ShelfListResponse: {
+            /** Shelves */
+            shelves: components["schemas"]["ShelfOut"][];
+        };
+        /**
+         * ShelfOut
+         * @description A single shelf owned by the signed-in person.
+         */
+        ShelfOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ShelfCreateRequest
+         * @description Body of POST /shelves.
+         */
+        ShelfCreateRequest: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * ShelfRenameRequest
+         * @description Body of PATCH /shelves/{shelf_id}.
+         */
+        ShelfRenameRequest: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * ShelfBooksResponse
+         * @description Body returned by GET /shelves/{shelf_id}/books: the shelf's books, newest first.
+         */
+        ShelfBooksResponse: {
+            /** Books */
+            books: components["schemas"]["BookOut"][];
+        };
+        /**
+         * BookOut
+         * @description A single book on a shelf, as shown in a shelf's book list.
+         */
+        BookOut: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Author */
+            author: string;
+            /** Is Read */
+            is_read: boolean;
+        };
+        /**
+         * BookCreateRequest
+         * @description Body of POST /shelves/{shelf_id}/books.
+         */
+        BookCreateRequest: {
+            /** Title */
+            title: string;
+            /** Author */
+            author: string;
+        };
+        /**
+         * BookUpdateRequest
+         * @description Body of PATCH /books/{book_id}: title and author are required; is_read toggles.
+         */
+        BookUpdateRequest: {
+            /** Title */
+            title: string;
+            /** Author */
+            author: string;
+            /**
+             * Is Read
+             * @default null
+             */
+            is_read: boolean | null;
         };
         /** ValidationErrorModel */
         ValidationErrorModel: {
@@ -417,6 +498,24 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -435,8 +534,48 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfCreateRequest"];
+            };
+        };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -459,6 +598,31 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -479,8 +643,57 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfRenameRequest"];
+            };
+        };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -503,6 +716,33 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfBooksResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -523,8 +763,48 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookCreateRequest"];
+            };
+        };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -547,6 +827,31 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -567,8 +872,48 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookUpdateRequest"];
+            };
+        };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {

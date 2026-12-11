@@ -174,9 +174,29 @@
         "tags": [
           "default"
         ],
-        "summary": "List the signed-in person's shelves.",
+        "summary": "List the signed-in person's shelves (AC-010): only shelves they created, newest first.",
         "operationId": "api_get_shelves_shelves_get",
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -199,7 +219,57 @@
         "summary": "Create a shelf with a name of 1..100 chars, unique per person. Returns 'name is taken' on",
         "description": "conflict.",
         "operationId": "api_post_shelves_shelves_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -221,7 +291,7 @@
         "tags": [
           "default"
         ],
-        "summary": "Delete a shelf and cascade-delete its books. Returns 'not found' if not owned.",
+        "summary": "Delete a shelf and cascade-delete its books. Returns 'not found' if not owned (AC-012).",
         "operationId": "api_delete_shelves_by_shelf_id_shelves__shelf_id__delete",
         "parameters": [
           {
@@ -235,6 +305,29 @@
           }
         ],
         "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -255,7 +348,7 @@
           "default"
         ],
         "summary": "Rename a shelf under the same length and uniqueness rules. Returns 'not found' if not",
-        "description": "owned.",
+        "description": "owned (AC-012).",
         "operationId": "api_patch_shelves_by_shelf_id_shelves__shelf_id__patch",
         "parameters": [
           {
@@ -268,7 +361,67 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfRenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -291,7 +444,7 @@
           "default"
         ],
         "summary": "List books on a shelf newest-first with title, author and read status. Returns 'not found'",
-        "description": "if not owned.",
+        "description": "if not owned (AC-011): nothing about the shelf or its books is revealed.",
         "operationId": "api_get_shelves_by_shelf_id_books_shelves__shelf_id__books_get",
         "parameters": [
           {
@@ -305,6 +458,36 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfBooksResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -324,8 +507,8 @@
         "tags": [
           "default"
         ],
-        "summary": "Add a book with required title and author as not-read. Returns 'shelf full' when at",
-        "description": "MAX_BOOKS_PER_SHELF, 'title and author are required' when missing, 'not found' if not owned.",
+        "summary": "Add a book with required title and author as not-read. Returns 'title and author are",
+        "description": "required' when missing, 'not found' if the shelf is not owned (AC-012).",
         "operationId": "api_post_shelves_by_shelf_id_books_shelves__shelf_id__books_post",
         "parameters": [
           {
@@ -338,7 +521,57 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -360,7 +593,7 @@
         "tags": [
           "default"
         ],
-        "summary": "Delete a book from its shelf. Returns 'not found' if not owned.",
+        "summary": "Delete a book from its shelf. Returns 'not found' if not owned (AC-012).",
         "operationId": "api_delete_books_by_book_id_books__book_id__delete",
         "parameters": [
           {
@@ -374,6 +607,29 @@
           }
         ],
         "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -394,7 +650,7 @@
           "default"
         ],
         "summary": "Edit a book's title and author (both required) and/or toggle is_read. Book stays on its",
-        "description": "shelf. Returns 'not found' if not owned, 'title and author are required' when cleared.",
+        "description": "shelf. Returns 'not found' if not owned (AC-012), 'title and author are required' when<br/>cleared.",
         "operationId": "api_patch_books_by_book_id_books__book_id__patch",
         "parameters": [
           {
@@ -407,7 +663,57 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -569,6 +875,166 @@
           }
         },
         "description": "Body returned by POST /auth/logout: confirms the session has been ended."
+      },
+      "ShelfListResponse": {
+        "title": "ShelfListResponse",
+        "required": [
+          "shelves"
+        ],
+        "type": "object",
+        "properties": {
+          "shelves": {
+            "title": "Shelves",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShelfOut"
+            }
+          }
+        },
+        "description": "Body returned by GET /shelves: only the signed-in person's own shelves."
+      },
+      "ShelfOut": {
+        "title": "ShelfOut",
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "description": "A single shelf owned by the signed-in person."
+      },
+      "ShelfCreateRequest": {
+        "title": "ShelfCreateRequest",
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "description": "Body of POST /shelves."
+      },
+      "ShelfRenameRequest": {
+        "title": "ShelfRenameRequest",
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "description": "Body of PATCH /shelves/{shelf_id}."
+      },
+      "ShelfBooksResponse": {
+        "title": "ShelfBooksResponse",
+        "required": [
+          "books"
+        ],
+        "type": "object",
+        "properties": {
+          "books": {
+            "title": "Books",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookOut"
+            }
+          }
+        },
+        "description": "Body returned by GET /shelves/{shelf_id}/books: the shelf's books, newest first."
+      },
+      "BookOut": {
+        "title": "BookOut",
+        "required": [
+          "id",
+          "title",
+          "author",
+          "is_read"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "is_read": {
+            "title": "Is Read",
+            "type": "boolean"
+          }
+        },
+        "description": "A single book on a shelf, as shown in a shelf's book list."
+      },
+      "BookCreateRequest": {
+        "title": "BookCreateRequest",
+        "required": [
+          "title",
+          "author"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          }
+        },
+        "description": "Body of POST /shelves/{shelf_id}/books."
+      },
+      "BookUpdateRequest": {
+        "title": "BookUpdateRequest",
+        "required": [
+          "title",
+          "author"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "is_read": {
+            "title": "Is Read",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "description": "Body of PATCH /books/{book_id}: title and author are required; is_read toggles."
       },
       "ValidationErrorModel": {
         "title": "ValidationErrorModel",

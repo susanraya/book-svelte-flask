@@ -15,16 +15,10 @@
   const faint = brand.neutralColor + "1f";
   const tint = brand.primaryColor + "0d";
 
-  let shelves = $state([
-    { id: 8, name: "Night shift reading", created: "9 Dec 2026", books: 12, read: 5 },
-    { id: 7, name: "Borrowed from Marta", created: "5 Dec 2026", books: 5, read: 2 },
-    { id: 6, name: "Poetry, slowly", created: "28 Nov 2026", books: 0, read: 0 },
-    { id: 5, name: "Fiction", created: "21 Nov 2026", books: 50, read: 31 },
-    { id: 4, name: "Systems and databases", created: "14 Nov 2026", books: 18, read: 6 },
-    { id: 3, name: "Finished in 2026", created: "30 Oct 2026", books: 41, read: 41 },
-    { id: 2, name: "Essays and criticism", created: "17 Sep 2026", books: 27, read: 9 },
-    { id: 1, name: "Lisbon trip 2026", created: "2 Aug 2026", books: 3, read: 3 },
-  ]);
+  // Loaded from GET /shelves: only the signed-in person's own shelves (AC-010). The
+  // server returns id and name only; the other fields are kept so the rest of the
+  // screen (created locally, not yet backed by the API) keeps working unchanged.
+  let shelves = $state([]);
 
   let newName = $state("");
   let createError = $state("");
@@ -34,12 +28,11 @@
   let editName = $state("");
   let editError = $state("");
   let confirmId = $state(null);
-  let loading = $state(false);
+  let loading = $state(true);
   let sync = $state("ok");
-  let lastSynced = $state("14:26");
+  let lastSynced = $state("");
   let justCreatedId = $state(null);
   let nextId = 9;
-  let syncClock = 0;
   let signingOut = $state(false);
 
   const visible = $derived(
@@ -109,21 +102,37 @@
       (shelf.books ? " and the " + shelf.books + " books on it." : ".");
   }
 
-  function refresh() {
+  async function refresh() {
     loading = true;
     notice = "";
-    syncClock += 1;
-    const willFail = syncClock % 3 === 0;
-    setTimeout(() => {
-      loading = false;
-      if (willFail) {
+    try {
+      const { data, error } = await api.GET("/shelves");
+      if (error) {
         sync = "stale";
-      } else {
-        sync = "ok";
-        lastSynced = "just now";
+        return;
       }
-    }, 800);
+      // Only the signed-in person's own shelves come back here (AC-010); the server
+      // does not yet carry the created-date or book-count fields this screen shows,
+      // so they default until a later endpoint adds them.
+      shelves = data.shelves.map((s) => ({
+        id: s.id,
+        name: s.name,
+        created: "",
+        books: 0,
+        read: 0,
+      }));
+      sync = "ok";
+      lastSynced = "just now";
+    } catch {
+      sync = "stale";
+    } finally {
+      loading = false;
+    }
   }
+
+  $effect(() => {
+    refresh();
+  });
 
   function focusNameField() {
     const el = document.getElementById("new-shelf-name");
@@ -257,8 +266,11 @@
         >
           <Icon name="AlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
           <p class="flex-1">
-            The server did not answer the last refresh. This is your list as it stood at {lastSynced},
-            and nothing you typed has been lost.
+            {lastSynced
+              ? "The server did not answer the last refresh. This is your list as it stood at " +
+                lastSynced +
+                ", and nothing you typed has been lost."
+              : "The server did not answer. Your shelves could not be loaded."}
           </p>
           <Button
             onclick={refresh}
@@ -542,9 +554,7 @@
     >
       <p>
         book svelte flask. Every shelf and book here belongs to {accountEmail} alone. Each shelf holds
-        up to {MAX_BOOKS_PER_SHELF} books. Synced {lastSynced === "just now"
-          ? "just now"
-          : "at " + lastSynced}.
+        up to {MAX_BOOKS_PER_SHELF} books.{lastSynced ? " Synced just now." : ""}
       </p>
     </footer>
   </div>
