@@ -201,6 +201,28 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * LoginResponse
+         * @description Body returned by POST /auth/login: an opaque session token for the signed-in person.
+         */
+        LoginResponse: {
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+            /** Session Token */
+            session_token: string;
+        };
+        /**
+         * LoginRequest
+         * @description Body of POST /auth/login.
+         */
+        LoginRequest: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** ValidationErrorModel */
         ValidationErrorModel: {
             /**
@@ -305,8 +327,30 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {

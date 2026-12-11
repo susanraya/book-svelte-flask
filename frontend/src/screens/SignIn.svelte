@@ -10,9 +10,6 @@
   const hairline = brand.neutralColor + "38";
   const tint = brand.neutralColor + "0f";
 
-  // Accounts that already exist in this sandbox (used for the "already registered"
-  // and "credentials not correct" paths).
-  const accounts = ["susan.raya@quorq.ai", "marco.benn@quorq.ai", "ihm.kalu@quorq.ai"];
   const emailShape = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
   const tabs = [
@@ -62,7 +59,7 @@
     navigate("shelves");
   }
 
-  function submitSignIn(event) {
+  async function submitSignIn(event) {
     event.preventDefault();
     const value = email.trim();
     const next = {};
@@ -74,18 +71,22 @@
     if (Object.keys(next).length > 0) return;
 
     status = "submitting";
-    setTimeout(() => {
-      if (accounts.includes(value.toLowerCase())) {
-        status = "done";
-        setTimeout(openShelves, 900);
-      } else {
-        status = "idle";
-        formError = {
-          title: "Email or password is not correct",
-          detail: "Check both and try again. We do not say which of the two was wrong.",
-        };
-      }
-    }, 700);
+    const { data, error } = await api.POST("/auth/login", {
+      body: { email: value, password },
+    });
+
+    if (error) {
+      status = "idle";
+      formError = {
+        title: "Email or password is not correct",
+        detail: "Check both and try again. We do not say which of the two was wrong.",
+      };
+      return;
+    }
+
+    setSessionToken(data.session_token);
+    status = "done";
+    setTimeout(openShelves, 900);
   }
 
   async function submitSignUp(event) {

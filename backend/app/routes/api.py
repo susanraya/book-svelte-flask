@@ -9,8 +9,8 @@ API spec; the behaviour does not exist yet.
 from flask_openapi3 import APIBlueprint
 from pydantic import BaseModel
 
-from app.auth.service import AuthError, signup
-from app.schemas import ErrorOut, SignupRequest, SignupResponse
+from app.auth.service import AuthError, login, signup
+from app.schemas import ErrorOut, LoginRequest, LoginResponse, SignupRequest, SignupResponse
 from app.stubs import not_implemented
 
 bp = APIBlueprint("api", __name__)
@@ -33,11 +33,21 @@ def post_auth_signup(body: SignupRequest):
     )
 
 
-@bp.post("/auth/login")
-def post_auth_login() -> dict[str, str]:
+@bp.post("/auth/login", responses={200: LoginResponse, 401: ErrorOut})
+def post_auth_login(body: LoginRequest):
     """Sign in with email and password. Returns an opaque session token in the body. Invalid
     credentials return a generic 'invalid credentials' message."""
-    return not_implemented("POST /auth/login")
+    try:
+        result = login(body.email, body.password)
+    except AuthError as exc:
+        err = exc.error_code
+        return ErrorOut(error=err.code, message=err.message).model_dump(), err.status
+    return (
+        LoginResponse(
+            user_id=result.user_id, email=result.email, session_token=result.session_token
+        ).model_dump(),
+        200,
+    )
 
 
 @bp.post("/auth/logout")

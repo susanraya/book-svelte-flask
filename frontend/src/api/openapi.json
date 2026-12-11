@@ -78,7 +78,37 @@
         "summary": "Sign in with email and password. Returns an opaque session token in the body. Invalid",
         "description": "credentials return a generic 'invalid credentials' message.",
         "operationId": "api_post_auth_login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -462,6 +492,49 @@
           }
         },
         "description": "Body of POST /auth/signup."
+      },
+      "LoginResponse": {
+        "title": "LoginResponse",
+        "required": [
+          "user_id",
+          "email",
+          "session_token"
+        ],
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "session_token": {
+            "title": "Session Token",
+            "type": "string"
+          }
+        },
+        "description": "Body returned by POST /auth/login: an opaque session token for the signed-in person."
+      },
+      "LoginRequest": {
+        "title": "LoginRequest",
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "description": "Body of POST /auth/login."
       },
       "ValidationErrorModel": {
         "title": "ValidationErrorModel",

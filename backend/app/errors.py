@@ -24,3 +24,9 @@ EMAIL_ALREADY_REGISTERED = ErrorCode(
     code="email_already_registered",
     message="That email is already registered.",
 )
+
+INVALID_CREDENTIALS = ErrorCode(
+    status=401,
+    code="invalid_credentials",
+    message="Invalid credentials.",
+)

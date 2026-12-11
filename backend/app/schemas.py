@@ -27,3 +27,18 @@ class SignupResponse(BaseModel):
     user_id: str
     email: str
     session_token: str
+
+
+class LoginRequest(BaseModel):
+    """Body of POST /auth/login."""
+
+    email: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    """Body returned by POST /auth/login: an opaque session token for the signed-in person."""
+
+    user_id: str
+    email: str
+    session_token: str
