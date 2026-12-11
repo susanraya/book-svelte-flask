@@ -7,7 +7,11 @@ Pushes to `main` run `.github/workflows/deploy.yml`, which builds the API image 
 <!-- sdlc:auto:end how-it-deploys -->
 
 <!-- sdlc:auto:start environments -->
-_No environments recorded._
+| Name | Service | Runtime | Scaling | Environment |
+|---|---|---|---|---|
+| Svelte Static Hosting | S3 + CloudFront (static SPA origin) | Static assets | CDN edge, no servers | dev |
+| Flask API Service | AWS App Runner (Flask 3.0 under gunicorn) | Python 3.12 container | Single small instance, scale-to-few | dev |
+| PostgreSQL Database | Amazon RDS for PostgreSQL 16 | PostgreSQL 16 | Single small instance with automated backups | dev |
 <!-- sdlc:auto:end environments -->
 
 <!-- sdlc:auto:start live -->
@@ -15,5 +19,12 @@ _Not deployed yet._
 <!-- sdlc:auto:end live -->
 
 <!-- sdlc:auto:start topology -->
-_No deployment topology recorded._
+```mermaid
+graph LR
+  n_Svelte_Static_Hosting["Svelte Static Hosting<br/>S3 + CloudFront (static SPA origin)"]
+  n_Flask_API_Service["Flask API Service<br/>AWS App Runner (Flask 3.0 under gunicorn)"]
+  n_PostgreSQL_Database["PostgreSQL Database<br/>Amazon RDS for PostgreSQL 16"]
+  n_Svelte_Static_Hosting -->|"HTTPS"| n_Flask_API_Service
+  n_Flask_API_Service -->|"TLS (PostgreSQL wire protocol)"| n_PostgreSQL_Database
+```
 <!-- sdlc:auto:end topology -->
