@@ -2,6 +2,7 @@
   import { Button, Card, CardContent, Icon, Input, Label, Tabs } from "@/lib/ui";
   import { brand } from "@/lib/brand";
   import { useNavigate } from "@/lib/navigate";
+  import { sessionGuard } from "@/lib/router.svelte";
   import { api } from "@/api/client";
   import { setSessionToken } from "@/lib/api";
 
@@ -30,7 +31,9 @@
 
   let mode = $state("signin");
   let ready = $state(false);
-  let noticeOpen = $state(true);
+  // Shown only when the router sent this visitor here in place of a protected page or
+  // action (AC-008, AC-009) -- not when sign-in is where they chose to be.
+  let noticeOpen = $state(sessionGuard.redirected);
   let status = $state("idle"); // idle | submitting | done
   let formError = $state(null);
   let errors = $state({});

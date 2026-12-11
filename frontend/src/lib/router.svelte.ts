@@ -12,9 +12,19 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 // Every other path is protected and requires a server-side session (NFR-003).
 const PUBLIC_PATHS = new Set(["/sign-in"]);
 
+// Whether the last path check sent someone to sign-in in place of the page they asked
+// for (AC-008) or the action they attempted (AC-009), as opposed to them landing on
+// sign-in on their own (after sign-up, or sign-out). The sign-in screen reads this to
+// decide whether to explain why it is showing.
+export const sessionGuard = $state({ redirected: false });
+
 /** `path`, or `/sign-in` in its place when `path` is protected and there is no session. */
 function enforceSession(path: string): string {
-  if (!PUBLIC_PATHS.has(path) && !getSessionToken()) return "/sign-in";
+  if (!PUBLIC_PATHS.has(path) && !getSessionToken()) {
+    sessionGuard.redirected = true;
+    return "/sign-in";
+  }
+  sessionGuard.redirected = false;
   return path;
 }
 
@@ -28,6 +38,14 @@ export const location = $state({ path: current() });
 
 window.addEventListener("popstate", () => {
   location.path = current();
+});
+
+// A session can also end from here while this tab sits on a protected page: another
+// tab signing out, or this tab's own token being cleared once a session expires. Either
+// way the token disappears from storage, which fires here, so a protected page does not
+// linger once there is nothing behind it (NFR-003, AC-009).
+window.addEventListener("storage", (event) => {
+  if (event.key === "session_token") location.path = enforceSession(location.path);
 });
 
 /** Move to `path`, as a new history entry, or in place of the current one. */
