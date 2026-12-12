@@ -39,6 +39,7 @@ from app.schemas import (
 )
 from app.shelves.service import (
     ShelfError,
+    add_book,
     create_shelf,
     delete_shelf,
     list_shelves,
@@ -281,20 +282,16 @@ class PostShelvesByShelfIdBooksPath(BaseModel):
 
 @bp.post(
     "/shelves/<shelf_id>/books",
-    responses={201: BookOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut},
+    responses={201: BookOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def post_shelves_by_shelf_id_books(path: PostShelvesByShelfIdBooksPath, body: BookCreateRequest):
-    """Add a book with required title and author as not-read. Returns 'title and author are
-    required' when missing, 'not found' if the shelf is not owned (AC-012)."""
+    """Add a book with required title and author as not-read. Returns 'shelf full' when at
+    MAX_BOOKS_PER_SHELF, 'title and author are required' when missing, 'not found' if the shelf
+    is not owned (AC-022, AC-023)."""
     try:
         user = _current_user()
     except AuthError as exc:
         return _error_response(exc.error_code)
-
-    title = (body.title or "").strip()
-    author = (body.author or "").strip()
-    if not title or not author:
-        return _error_response(TITLE_AND_AUTHOR_REQUIRED)
 
     with SessionLocal() as db:
         try:
@@ -302,9 +299,11 @@ def post_shelves_by_shelf_id_books(path: PostShelvesByShelfIdBooksPath, body: Bo
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        book = Book(shelf_id=shelf.id, title=title, author=author, is_read=False)
-        db.add(book)
-        db.commit()
+        try:
+            book = add_book(db, shelf, body.title, body.author)
+        except ShelfError as exc:
+            return _error_response(exc.error_code)
+
         return BookOut(
             id=book.id, title=book.title, author=book.author, is_read=book.is_read
         ).model_dump(), 201

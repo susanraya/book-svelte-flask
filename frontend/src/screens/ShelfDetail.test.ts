@@ -1,16 +1,17 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import ShelfDetail from "./ShelfDetail.svelte";
 
-const { getMock, navigateMock } = vi.hoisted(() => ({
+const { getMock, postMock, navigateMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
+  postMock: vi.fn(),
   navigateMock: vi.fn(),
 }));
 
 vi.mock("@/api/client", () => ({
-  api: { GET: getMock },
+  api: { GET: getMock, POST: postMock },
 }));
 
 vi.mock("@/lib/navigate", () => ({
@@ -19,7 +20,9 @@ vi.mock("@/lib/navigate", () => ({
 
 beforeEach(() => {
   getMock.mockReset();
+  postMock.mockReset();
   navigateMock.mockReset();
+  getMock.mockResolvedValue({ data: { books: [] }, error: undefined });
 });
 
 describe("ShelfDetail - ownership", () => {
@@ -108,5 +111,76 @@ describe("ShelfDetail - ownership", () => {
 
     expect(screen.getByText("The shelf's books could not be loaded. Try again.")).toBeTruthy();
     expect(screen.queryByText("Shelf not found")).toBeNull();
+  });
+});
+
+describe("ShelfDetail - add a book", () => {
+  it("[AC-022] adds a book with a title and an author as not-read and shows it on the shelf", async () => {
+    postMock.mockResolvedValueOnce({
+      data: {
+        id: "bk_9",
+        title: "Convenience Store Woman",
+        author: "Sayaka Murata",
+        is_read: false,
+      },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.input(screen.getByLabelText("Title"), {
+      target: { value: "Convenience Store Woman" },
+    });
+    await fireEvent.input(screen.getByLabelText("Author"), { target: { value: "Sayaka Murata" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Add to shelf" }));
+    await tick();
+    await tick();
+
+    expect(postMock).toHaveBeenCalledWith("/shelves/{shelf_id}/books", {
+      params: { path: { shelf_id: "shf_7c21" } },
+      body: { title: "Convenience Store Woman", author: "Sayaka Murata" },
+    });
+    expect(screen.getByText("Convenience Store Woman")).toBeTruthy();
+    expect(screen.getByText("Sayaka Murata")).toBeTruthy();
+  });
+
+  it("[AC-023] submitting without a title shows an in-page message that title and author are required", async () => {
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.input(screen.getByLabelText("Author"), { target: { value: "Sayaka Murata" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Add to shelf" }));
+    await tick();
+
+    expect(screen.getAllByText("Title and author are required.").length).toBeGreaterThan(0);
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it("[AC-023] submitting without an author shows an in-page message that title and author are required", async () => {
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.input(screen.getByLabelText("Title"), { target: { value: "Kairos" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Add to shelf" }));
+    await tick();
+
+    expect(screen.getAllByText("Title and author are required.").length).toBeGreaterThan(0);
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it("[AC-023] submitting with both fields empty does not add a book", async () => {
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Add to shelf" }));
+    await tick();
+
+    expect(screen.getAllByText("Title and author are required.").length).toBeGreaterThan(0);
+    expect(postMock).not.toHaveBeenCalled();
   });
 });

@@ -8,15 +8,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.errors import INVALID_SHELF_NAME as _INVALID_SHELF_NAME_BASE
+from app.errors import SHELF_FULL, TITLE_AND_AUTHOR_REQUIRED, ErrorCode
 from app.errors import SHELF_NAME_TAKEN as _SHELF_NAME_TAKEN_BASE
-from app.errors import ErrorCode
-from app.models import Shelf
+from app.models import Book, Shelf
 
 MAX_NAME_LENGTH = 100
+MAX_BOOKS_PER_SHELF = 50
 
 # Local, corrected wording: same status and code as app.errors, but the exact
 # phrasing the acceptance criteria and their tests expect (AC-014, AC-015),
@@ -39,6 +40,14 @@ class ShelfError(Exception):
 class ShelfResult:
     id: str
     name: str
+
+
+@dataclass
+class BookResult:
+    id: str
+    title: str
+    author: str
+    is_read: bool
 
 
 def normalize_shelf_name(raw_name: str | None) -> str:
@@ -110,3 +119,27 @@ def rename_shelf(db: DbSession, shelf: Shelf, raw_name: str | None) -> ShelfResu
     shelf.name = name
     db.commit()
     return ShelfResult(id=shelf.id, name=shelf.name)
+
+
+def add_book(
+    db: DbSession, shelf: Shelf, raw_title: str | None, raw_author: str | None
+) -> BookResult:
+    """Add a book to `shelf` with a not-read status, or raise ShelfError.
+
+    `shelf` must already be known to belong to the caller: this does not check
+    ownership. Both a title and an author are required, once trimmed (AC-023).
+    The shelf must hold fewer than MAX_BOOKS_PER_SHELF books (AC-022).
+    """
+    title = (raw_title or "").strip()
+    author = (raw_author or "").strip()
+    if not title or not author:
+        raise ShelfError(TITLE_AND_AUTHOR_REQUIRED)
+
+    count = db.scalar(select(func.count()).select_from(Book).where(Book.shelf_id == shelf.id))
+    if (count or 0) >= MAX_BOOKS_PER_SHELF:
+        raise ShelfError(SHELF_FULL)
+
+    book = Book(shelf_id=shelf.id, title=title, author=author, is_read=False)
+    db.add(book)
+    db.commit()
+    return BookResult(id=book.id, title=book.title, author=book.author, is_read=book.is_read)

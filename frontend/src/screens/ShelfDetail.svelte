@@ -46,7 +46,6 @@
   let notFound = $state(false);
   let loadError = $state("");
 
-  let seq = $state(400);
   let filter = $state("all");
   let title = $state("");
   let author = $state("");
@@ -60,6 +59,7 @@
   let editError = $state("");
   let confirmId = $state(null);
   let loading = $state(true);
+  let adding = $state(false);
 
   async function load() {
     loading = true;
@@ -109,27 +109,54 @@
         : `${visible.length} still to read of the ${books.length} most recent.`,
   );
 
-  function addBook(e) {
+  async function addBook(e) {
     e.preventDefault();
     const t = title.trim();
     const a = author.trim();
-    titleError = t ? "" : "Enter the book title.";
-    authorError = a ? "" : "Enter the author.";
+    // AC-023: title and author are both required; a missing one is caught before any call.
+    titleError = t ? "" : "Title and author are required.";
+    authorError = a ? "" : "Title and author are required.";
     formNotice = "";
     if (!t || !a) return;
     if (isFull) {
       formNotice = `This shelf is full. Delete a book to make room for "${t}".`;
       return;
     }
-    seq += 1;
-    books = [
-      { id: "bk_" + seq, title: t, author: a, is_read: false, created_at: "Just now" },
-      ...books,
-    ];
-    flash = `Added "${t}" to ${shelf.name}.`;
-    title = "";
-    author = "";
-    filter = "all";
+    adding = true;
+    try {
+      const { data, error } = await api.POST("/shelves/{shelf_id}/books", {
+        params: { path: { shelf_id: shelf.id } },
+        body: { title: t, author: a },
+      });
+      if (error) {
+        if (error.error === "title_and_author_required") {
+          titleError = "Title and author are required.";
+          authorError = "Title and author are required.";
+        } else {
+          formNotice = error.message || "The book could not be added. Try again.";
+        }
+        return;
+      }
+      // AC-022: the book is added to the shelf with a read status of not-read.
+      books = [
+        {
+          id: data.id,
+          title: data.title,
+          author: data.author,
+          is_read: data.is_read,
+          created_at: "Just now",
+        },
+        ...books,
+      ];
+      flash = `Added "${t}" to ${shelf.name}.`;
+      title = "";
+      author = "";
+      filter = "all";
+    } catch {
+      formNotice = "The book could not be added. Try again.";
+    } finally {
+      adding = false;
+    }
   }
 
   function toggleRead(id) {
@@ -319,14 +346,14 @@
           <div class="flex items-end">
             <Button
               type="submit"
-              disabled={isFull}
+              disabled={isFull || adding}
               class="mt-2 min-h-[44px] w-full rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-100 motion-reduce:transition-none sm:w-auto {focus}"
               style="background: {isFull ? 'rgba(23, 23, 23, 0.08)' : ink}; color: {isFull
                 ? muted
                 : paper}; outline-color: {ink}"
             >
               <Icon name="Plus" class="mr-1 h-4 w-4" aria-hidden="true" />
-              Add to shelf
+              {adding ? "Adding…" : "Add to shelf"}
             </Button>
           </div>
         </form>

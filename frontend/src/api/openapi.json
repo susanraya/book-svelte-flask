@@ -507,8 +507,8 @@
         "tags": [
           "default"
         ],
-        "summary": "Add a book with required title and author as not-read. Returns 'title and author are",
-        "description": "required' when missing, 'not found' if the shelf is not owned (AC-012).",
+        "summary": "Add a book with required title and author as not-read. Returns 'shelf full' when at",
+        "description": "MAX_BOOKS_PER_SHELF, 'title and author are required' when missing, 'not found' if the shelf<br/>is not owned (AC-022, AC-023).",
         "operationId": "api_post_shelves_by_shelf_id_books_shelves__shelf_id__books_post",
         "parameters": [
           {
@@ -564,6 +564,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
