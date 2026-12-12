@@ -7,8 +7,8 @@ from sqlalchemy import select
 
 from app.auth.service import signup
 from app.database import Base, SessionLocal, engine
-from app.models import Shelf
-from app.shelves.service import ShelfError, create_shelf, list_shelves, rename_shelf
+from app.models import Book, Shelf
+from app.shelves.service import ShelfError, create_shelf, delete_shelf, list_shelves, rename_shelf
 
 # The unit test fixtures wrap `engine` in a transaction before any table exists;
 # make sure the schema is there before that happens.
@@ -217,3 +217,35 @@ def test_ac019_rejects_a_name_longer_than_100_characters():
 
         names = [shelf.name for shelf in list_shelves(db, user_id)]
         assert names == ["Fiction"]
+
+
+def test_ac020_deleting_a_shelf_removes_it_and_cascades_its_books():
+    user_id = _signed_up_user("frank.service16@example.com")
+
+    with SessionLocal() as db:
+        created = create_shelf(db, user_id, "Classics")
+        shelf = db.get(Shelf, created.id)
+        db.add(Book(shelf_id=shelf.id, title="Dune", author="Frank Herbert"))
+        db.add(Book(shelf_id=shelf.id, title="1984", author="George Orwell"))
+        db.commit()
+
+        shelf_id = shelf.id
+        delete_shelf(db, shelf)
+
+        assert list_shelves(db, user_id) == []
+        assert db.get(Shelf, shelf_id) is None
+        remaining_books = db.scalars(select(Book).where(Book.shelf_id == shelf_id)).all()
+        assert remaining_books == []
+
+
+def test_ac021_a_deleted_shelf_can_no_longer_be_found_by_id():
+    user_id = _signed_up_user("grace.service17@example.com")
+
+    with SessionLocal() as db:
+        created = create_shelf(db, user_id, "Travel")
+        shelf = db.get(Shelf, created.id)
+        shelf_id = shelf.id
+
+        delete_shelf(db, shelf)
+
+        assert db.get(Shelf, shelf_id) is None

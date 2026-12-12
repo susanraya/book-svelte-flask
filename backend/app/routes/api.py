@@ -40,6 +40,7 @@ from app.schemas import (
 from app.shelves.service import (
     ShelfError,
     create_shelf,
+    delete_shelf,
     list_shelves,
     rename_shelf,
 )
@@ -234,8 +235,7 @@ def delete_shelves_by_shelf_id(path: DeleteShelvesByShelfIdPath):
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        db.delete(shelf)
-        db.commit()
+        delete_shelf(db, shelf)
         return "", 204
 
 

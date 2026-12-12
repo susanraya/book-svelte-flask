@@ -79,6 +79,16 @@ def create_shelf(db: DbSession, user_id: str, raw_name: str | None) -> ShelfResu
     return ShelfResult(id=shelf.id, name=shelf.name)
 
 
+def delete_shelf(db: DbSession, shelf: Shelf) -> None:
+    """Delete `shelf` and cascade-delete its books (AC-020).
+
+    `shelf` must already be known to belong to the caller: this does not check
+    ownership.
+    """
+    db.delete(shelf)
+    db.commit()
+
+
 def rename_shelf(db: DbSession, shelf: Shelf, raw_name: str | None) -> ShelfResult:
     """Rename `shelf` to `raw_name`, or raise ShelfError.
 

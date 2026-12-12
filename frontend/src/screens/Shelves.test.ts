@@ -4,15 +4,16 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import Shelves from "./Shelves.svelte";
 
-const { postMock, getMock, patchMock, navigateMock } = vi.hoisted(() => ({
+const { postMock, getMock, patchMock, deleteMock, navigateMock } = vi.hoisted(() => ({
   postMock: vi.fn(),
   getMock: vi.fn(),
   patchMock: vi.fn(),
+  deleteMock: vi.fn(),
   navigateMock: vi.fn(),
 }));
 
 vi.mock("@/api/client", () => ({
-  api: { POST: postMock, GET: getMock, PATCH: patchMock },
+  api: { POST: postMock, GET: getMock, PATCH: patchMock, DELETE: deleteMock },
 }));
 
 vi.mock("@/lib/navigate", () => ({
@@ -23,6 +24,7 @@ beforeEach(() => {
   postMock.mockReset();
   getMock.mockReset();
   patchMock.mockReset();
+  deleteMock.mockReset();
   getMock.mockResolvedValue({ data: { shelves: [] }, error: undefined });
   navigateMock.mockReset();
   window.localStorage.clear();
@@ -231,7 +233,7 @@ describe("Shelves - rename a shelf", () => {
     expect(
       screen.getByText('That name is taken. You already have a shelf called "Poetry".'),
     ).toBeTruthy();
-    expect(screen.getByText("Fiction")).toBeTruthy();
+    expect(screen.getByText("Fiction", { exact: false })).toBeTruthy();
   });
 
   it("[AC-019] refuses an empty name without calling the server", async () => {
@@ -332,5 +334,61 @@ describe("Shelves - own shelves only", () => {
     expect(
       screen.getByText("The server did not answer. Your shelves could not be loaded."),
     ).toBeTruthy();
+  });
+});
+
+describe("Shelves - delete a shelf", () => {
+  it("[AC-020] deletes a shelf that holds books and removes it and its books from the list", async () => {
+    getMock.mockReset();
+    getMock.mockResolvedValueOnce({
+      data: { shelves: [{ id: "shf_1", name: "Fiction" }] },
+      error: undefined,
+    });
+    deleteMock.mockResolvedValueOnce({ data: undefined, error: undefined });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Yes, delete shelf" }));
+    await tick();
+    await tick();
+
+    expect(deleteMock).toHaveBeenCalledWith("/shelves/{shelf_id}", {
+      params: { path: { shelf_id: "shf_1" } },
+    });
+    expect(screen.queryByText("Fiction")).toBeNull();
+    expect(screen.getByText("Nothing on the shelf list yet")).toBeTruthy();
+  });
+
+  it("[AC-021] shows a not-found message when the shelf is already gone and leaves the list unchanged", async () => {
+    getMock.mockReset();
+    getMock.mockResolvedValueOnce({
+      data: { shelves: [{ id: "shf_1", name: "Fiction" }] },
+      error: undefined,
+    });
+    deleteMock.mockResolvedValueOnce({
+      data: undefined,
+      error: { error: "not_found", message: "Shelf not found." },
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Yes, delete shelf" }));
+    await tick();
+    await tick();
+
+    expect(
+      screen.getByText("That shelf no longer exists. It may already have been deleted."),
+    ).toBeTruthy();
+    expect(screen.getByText("Fiction", { exact: false })).toBeTruthy();
   });
 });

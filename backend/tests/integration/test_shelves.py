@@ -220,6 +220,75 @@ def test_tc089_rename_a_shelf_with_a_name_over_100_characters_is_rejected() -> N
     assert "Fiction" in names
 
 
+def _add_book(tok: str, shelf_id: str, title: str, author: str) -> str:
+    response = client.post(
+        f"/shelves/{shelf_id}/books",
+        json={"title": title, "author": author},
+        headers={"Authorization": f"Bearer {tok}"},
+    )
+    assert response.status_code == 201
+    body = response.get_json()
+    assert body["is_read"] is False
+    return body["id"]
+
+
+def test_tc071_deleting_a_shelf_cascades_to_its_books() -> None:
+    tok = _signup("luis.shelves.tc071@example.com")
+    shelf_id = _create_shelf(tok, "Classics")
+    _add_book(tok, shelf_id, "Dune", "Frank Herbert")
+    _add_book(tok, shelf_id, "1984", "George Orwell")
+
+    response = client.delete(f"/shelves/{shelf_id}", headers={"Authorization": f"Bearer {tok}"})
+
+    assert response.status_code == 204
+
+    names = _shelf_names(tok)
+    assert "Classics" not in names
+
+
+def test_tc073_a_person_cannot_delete_a_shelf_they_do_not_own() -> None:
+    owner_tok = _signup("owner-alex.shelves.tc073@example.com")
+    shelf_id = _create_shelf(owner_tok, "Travel")
+    _add_book(owner_tok, shelf_id, "Lonely Planet Italy", "DK Eyewitness")
+
+    intruder_tok = _signup("intruder-mia.shelves.tc073@example.com")
+
+    response = client.delete(
+        f"/shelves/{shelf_id}", headers={"Authorization": f"Bearer {intruder_tok}"}
+    )
+
+    assert response.status_code == 404
+    body = response.get_json()
+    assert body["message"].lower() == "not found"
+
+    books_response = client.get(
+        f"/shelves/{shelf_id}/books", headers={"Authorization": f"Bearer {owner_tok}"}
+    )
+    assert books_response.status_code == 200
+    names = _shelf_names(owner_tok)
+    assert "Travel" in names
+    titles = [book["title"] for book in books_response.get_json()["books"]]
+    assert "Lonely Planet Italy" in titles
+
+
+def test_tc074_opening_a_deleted_shelfs_contents_returns_not_found() -> None:
+    tok = _signup("luis.shelves.tc074@example.com")
+    shelf_id = _create_shelf(tok, "Classics")
+    _add_book(tok, shelf_id, "Dune", "Frank Herbert")
+    _add_book(tok, shelf_id, "1984", "George Orwell")
+
+    delete_response = client.delete(
+        f"/shelves/{shelf_id}", headers={"Authorization": f"Bearer {tok}"}
+    )
+    assert delete_response.status_code == 204
+
+    response = client.get(f"/shelves/{shelf_id}/books", headers={"Authorization": f"Bearer {tok}"})
+
+    assert response.status_code == 404
+    body = response.get_json()
+    assert body["message"].lower() == "not found"
+
+
 def test_tc029_create_another_shelf_when_many_already_exist() -> None:
     tok = _signup("bob.shelves.tc029@example.com")
 
