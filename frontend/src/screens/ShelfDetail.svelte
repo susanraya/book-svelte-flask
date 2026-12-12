@@ -56,6 +56,7 @@
   let editTitle = $state("");
   let editAuthor = $state("");
   let editError = $state("");
+  let saving = $state(false);
   let confirmId = $state(null);
   let loading = $state(true);
   let adding = $state(false);
@@ -193,18 +194,44 @@
     editError = "";
   }
 
-  function saveEdit(e) {
+  async function saveEdit(e) {
     e.preventDefault();
-    if (!editTitle.trim() || !editAuthor.trim()) {
-      editError = "Title and author are both required.";
+    const t = editTitle.trim();
+    const a = editAuthor.trim();
+    // AC-029: clearing either field is caught before any call, and nothing is saved.
+    if (!t || !a) {
+      editError = "Title and author are required.";
       return;
     }
-    books = books.map((b) =>
-      b.id === editingId ? { ...b, title: editTitle.trim(), author: editAuthor.trim() } : b,
-    );
-    flash = `Saved changes to "${editTitle.trim()}".`;
-    editingId = null;
+    const current = books.find((b) => b.id === editingId);
+    if (!current || saving) return;
+    saving = true;
     editError = "";
+    try {
+      const { data, error } = await api.PATCH("/books/{book_id}", {
+        params: { path: { book_id: editingId } },
+        body: { title: t, author: a, is_read: current.is_read },
+      });
+      if (error) {
+        if (error.error === "title_and_author_required") {
+          editError = "Title and author are required.";
+        } else {
+          editError = "The book could not be saved. Try again.";
+        }
+        return;
+      }
+      // AC-028: the book keeps its place on the shelf; only its title and author change.
+      books = books.map((b) =>
+        b.id === editingId ? { ...b, title: data.title, author: data.author } : b,
+      );
+      flash = `Saved changes to "${data.title}".`;
+      editingId = null;
+      editError = "";
+    } catch {
+      editError = "The book could not be saved. Try again.";
+    } finally {
+      saving = false;
+    }
   }
 
   function removeBook(id) {
@@ -559,14 +586,16 @@
                   <div class="mt-4 flex flex-wrap gap-2">
                     <Button
                       type="submit"
-                      class="min-h-[44px] rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 motion-reduce:transition-none {focus}"
+                      disabled={saving}
+                      class="min-h-[44px] rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:opacity-50 motion-reduce:transition-none {focus}"
                       style="background: {ink}; color: {paper}; outline-color: {ink}"
-                      >Save changes</Button
+                      >{saving ? "Saving…" : "Save changes"}</Button
                     >
                     <Button
                       type="button"
                       onclick={() => (editingId = null)}
-                      class="min-h-[44px] rounded-full border bg-transparent px-6 text-[14px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
+                      disabled={saving}
+                      class="min-h-[44px] rounded-full border bg-transparent px-6 text-[14px] transition-opacity duration-200 hover:opacity-60 disabled:opacity-50 motion-reduce:transition-none {focus}"
                       style="border-color: {line}; color: {ink}; outline-color: {ink}"
                       >Cancel</Button
                     >

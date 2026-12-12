@@ -318,3 +318,125 @@ describe("ShelfDetail - toggle read status", () => {
     expect(screen.getAllByText("Not read").length).toBeGreaterThan(0);
   });
 });
+
+describe("ShelfDetail - edit a book", () => {
+  it("[AC-028] saves a changed title and author, keeping the book's place on the shelf", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [
+          { id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false },
+          { id: "bk_2", title: "Kairos", author: "Jenny Erpenbeck", is_read: true },
+        ],
+      },
+      error: undefined,
+    });
+    patchMock.mockResolvedValueOnce({
+      data: { id: "bk_1", title: "The Employees (revised)", author: "O. Ravn", is_read: false },
+      error: undefined,
+    });
+
+    const { container } = render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Edit "The Employees"' }));
+    await tick();
+
+    const titleInput = screen.getByDisplayValue("The Employees");
+    const authorInput = screen.getByDisplayValue("Olga Ravn");
+    await fireEvent.input(titleInput, { target: { value: "The Employees (revised)" } });
+    await fireEvent.input(authorInput, { target: { value: "O. Ravn" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await tick();
+    await tick();
+
+    expect(patchMock).toHaveBeenCalledWith("/books/{book_id}", {
+      params: { path: { book_id: "bk_1" } },
+      body: { title: "The Employees (revised)", author: "O. Ravn", is_read: false },
+    });
+    expect(screen.getByText("The Employees (revised)")).toBeTruthy();
+    expect(screen.getByText("O. Ravn")).toBeTruthy();
+    expect(screen.getByText('Saved changes to "The Employees (revised)".')).toBeTruthy();
+
+    const titles = Array.from(container.querySelectorAll("li p")).map((el) => el.textContent);
+    const revisedIndex = titles.findIndex((t) => t === "The Employees (revised)");
+    const kairosIndex = titles.findIndex((t) => t === "Kairos");
+    expect(revisedIndex).toBe(0);
+    expect(kairosIndex).toBe(2);
+  });
+
+  it("[AC-029] clearing the title keeps an in-page message that title and author are required and does not save", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false }],
+      },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Edit "The Employees"' }));
+    await tick();
+
+    const titleInput = screen.getByDisplayValue("The Employees");
+    await fireEvent.input(titleInput, { target: { value: "" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await tick();
+
+    expect(screen.getByText("Title and author are required.")).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue("Olga Ravn")).toBeTruthy();
+  });
+
+  it("[AC-029] clearing the author keeps an in-page message that title and author are required and does not save", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false }],
+      },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Edit "The Employees"' }));
+    await tick();
+
+    const authorInput = screen.getByDisplayValue("Olga Ravn");
+    await fireEvent.input(authorInput, { target: { value: "   " } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await tick();
+
+    expect(screen.getByText("Title and author are required.")).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue("The Employees")).toBeTruthy();
+  });
+
+  it("[AC-028] cancelling an edit discards changes and leaves the book unchanged", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false }],
+      },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Edit "The Employees"' }));
+    await tick();
+
+    const titleInput = screen.getByDisplayValue("The Employees");
+    await fireEvent.input(titleInput, { target: { value: "Something else" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await tick();
+
+    expect(patchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("The Employees")).toBeTruthy();
+    expect(screen.queryByText("Something else")).toBeNull();
+  });
+});
