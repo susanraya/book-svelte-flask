@@ -13,20 +13,18 @@ client = create_app().test_client()
 
 
 def _shelf_names(body: object) -> list[str]:
-    """Pull the shelf names out of GET /shelves' body, whatever shape it is in.
+    """Pull the shelf names out of GET /shelves' body.
 
-    The openapi document does not pin down the success shape for this stub
-    endpoint, so this reads either a bare list of names or a list of shelf
-    objects that carry a "name" field.
+    Per the openapi document, GET /shelves returns a ShelfListResponse: an
+    object with a "shelves" array of ShelfOut objects, each carrying a "name".
     """
-    assert isinstance(body, list)
+    assert isinstance(body, dict)
+    items = body["shelves"]
+    assert isinstance(items, list)
     names = []
-    for item in body:
-        if isinstance(item, str):
-            names.append(item)
-        else:
-            assert isinstance(item, dict)
-            names.append(item["name"])
+    for item in items:
+        assert isinstance(item, dict)
+        names.append(item["name"])
     return names
 
 

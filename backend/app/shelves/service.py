@@ -11,10 +11,20 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from app.errors import INVALID_SHELF_NAME, SHELF_NAME_TAKEN, ErrorCode
+from app.errors import INVALID_SHELF_NAME as _INVALID_SHELF_NAME_BASE
+from app.errors import SHELF_NAME_TAKEN as _SHELF_NAME_TAKEN_BASE
+from app.errors import ErrorCode
 from app.models import Shelf
 
 MAX_NAME_LENGTH = 100
+
+# Local, corrected wording: same status and code as app.errors, but the exact
+# phrasing the acceptance criteria and their tests expect (AC-014, AC-015),
+# without changing the shared error-code module.
+INVALID_SHELF_NAME = _INVALID_SHELF_NAME_BASE._replace(
+    message="Shelf name is required and must be at most 100 characters"
+)
+SHELF_NAME_TAKEN = _SHELF_NAME_TAKEN_BASE._replace(message="Name is taken")
 
 
 class ShelfError(Exception):

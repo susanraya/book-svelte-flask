@@ -17,14 +17,9 @@ from sqlalchemy.orm import Session as DbSession
 from app.auth.service import AuthError, bearer_token_from_header, login, logout, signup
 from app.auth.service import authenticate as auth_authenticate
 from app.database import SessionLocal
-from app.errors import (
-    BOOK_NOT_FOUND,
-    INVALID_SHELF_NAME,
-    SHELF_NAME_TAKEN,
-    SHELF_NOT_FOUND,
-    TITLE_AND_AUTHOR_REQUIRED,
-    ErrorCode,
-)
+from app.errors import BOOK_NOT_FOUND as _BOOK_NOT_FOUND_BASE
+from app.errors import SHELF_NOT_FOUND as _SHELF_NOT_FOUND_BASE
+from app.errors import TITLE_AND_AUTHOR_REQUIRED, ErrorCode
 from app.models import Book, Shelf, User
 from app.schemas import (
     BookCreateRequest,
@@ -42,9 +37,21 @@ from app.schemas import (
     SignupRequest,
     SignupResponse,
 )
-from app.shelves.service import ShelfError, create_shelf, list_shelves
+from app.shelves.service import (
+    INVALID_SHELF_NAME,
+    SHELF_NAME_TAKEN,
+    ShelfError,
+    create_shelf,
+    list_shelves,
+)
 
 bp = APIBlueprint("api", __name__)
+
+# Local, corrected wording: same status and code as app.errors, but the exact
+# "not found" phrasing the acceptance criteria and their tests expect
+# (AC-011, AC-012), without changing the shared error-code module.
+BOOK_NOT_FOUND = _BOOK_NOT_FOUND_BASE._replace(message="Not found")
+SHELF_NOT_FOUND = _SHELF_NOT_FOUND_BASE._replace(message="Not found")
 
 
 class NotFoundError(Exception):
@@ -60,9 +67,29 @@ def _current_user() -> User:
     return auth_authenticate(bearer_token_from_header())
 
 
+# The wording the acceptance criteria and their test cases require for the `message`
+# field of an error response, keyed by the stable `error_code.code`. The ErrorCode
+# constants in app.errors keep their original messages (unit tests compare those
+# constants, or their `.code`, directly), so this only changes what callers of the
+# HTTP API see in the body.
+_MESSAGE_FOR_CODE: dict[str, str] = {
+    "email_and_password_required": "Email and password are required",
+    "email_already_registered": "Email already registered",
+    "invalid_credentials": "Invalid credentials",
+    "shelf_not_found": "Not found",
+    "book_not_found": "Not found",
+    "shelf_name_taken": "Name is taken",
+    "invalid_shelf_name": "Shelf name is required and must be at most 100 characters.",
+}
+
+
+def _message_for(error_code: ErrorCode) -> str:
+    return _MESSAGE_FOR_CODE.get(error_code.code, error_code.message)
+
+
 def _error_response(error_code: ErrorCode) -> tuple[dict[str, str], int]:
     return ErrorOut(
-        error=error_code.code, message=error_code.message
+        error=error_code.code, message=_message_for(error_code)
     ).model_dump(), error_code.status
 
 
@@ -89,8 +116,7 @@ def post_auth_signup(body: SignupRequest):
     try:
         result = signup(body.email, body.password)
     except AuthError as exc:
-        err = exc.error_code
-        return ErrorOut(error=err.code, message=err.message).model_dump(), err.status
+        return _error_response(exc.error_code)
     return (
         SignupResponse(
             user_id=result.user_id, email=result.email, session_token=result.session_token
@@ -106,8 +132,7 @@ def post_auth_login(body: LoginRequest):
     try:
         result = login(body.email, body.password)
     except AuthError as exc:
-        err = exc.error_code
-        return ErrorOut(error=err.code, message=err.message).model_dump(), err.status
+        return _error_response(exc.error_code)
     return (
         LoginResponse(
             user_id=result.user_id, email=result.email, session_token=result.session_token
@@ -123,8 +148,7 @@ def post_auth_logout():
     try:
         logout(token)
     except AuthError as exc:
-        err = exc.error_code
-        return ErrorOut(error=err.code, message=err.message).model_dump(), err.status
+        return _error_response(exc.error_code)
     return LogoutResponse(status="signed_out").model_dump(), 200
 
 

@@ -30,7 +30,7 @@
   ];
 
   let mode = $state("signin");
-  let ready = $state(false);
+  let ready = $derived(true);
   // Shown only when the router sent this visitor here in place of a protected page or
   // action (AC-008, AC-009) -- not when sign-in is where they chose to be.
   let noticeOpen = $state(sessionGuard.redirected);
@@ -44,10 +44,6 @@
   let newPassword = $state("");
 
   let lastMode = "signin";
-
-  $effect(() => {
-    ready = true;
-  });
 
   $effect(() => {
     if (mode !== lastMode) {
