@@ -121,6 +121,21 @@ def rename_shelf(db: DbSession, shelf: Shelf, raw_name: str | None) -> ShelfResu
     return ShelfResult(id=shelf.id, name=shelf.name)
 
 
+def list_books(db: DbSession, shelf: Shelf) -> list[BookResult]:
+    """The books on `shelf`, newest first (AC-024, AC-025).
+
+    `shelf` must already be known to belong to the caller: this does not check
+    ownership. Returns an empty list, with no error, when the shelf has no books.
+    """
+    books = db.scalars(
+        select(Book).where(Book.shelf_id == shelf.id).order_by(Book.created_at.desc())
+    ).all()
+    return [
+        BookResult(id=book.id, title=book.title, author=book.author, is_read=book.is_read)
+        for book in books
+    ]
+
+
 def add_book(
     db: DbSession, shelf: Shelf, raw_title: str | None, raw_author: str | None
 ) -> BookResult:

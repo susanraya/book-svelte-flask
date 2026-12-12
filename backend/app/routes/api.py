@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from flask_openapi3 import APIBlueprint
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.service import AuthError, bearer_token_from_header, login, logout, signup
@@ -42,6 +41,7 @@ from app.shelves.service import (
     add_book,
     create_shelf,
     delete_shelf,
+    list_books,
     list_shelves,
     rename_shelf,
 )
@@ -262,9 +262,7 @@ def get_shelves_by_shelf_id_books(path: GetShelvesByShelfIdBooksPath):
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        books = db.scalars(
-            select(Book).where(Book.shelf_id == shelf.id).order_by(Book.created_at.desc())
-        ).all()
+        books = list_books(db, shelf)
         return (
             ShelfBooksResponse(
                 books=[

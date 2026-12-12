@@ -32,7 +32,6 @@
   // until that is wired; GET /shelves/{shelf_id}/books is still a real call, and
   // a shelf that call cannot find (AC-011) is handled below regardless of id.
   const shelf = { id: "shf_7c21", name: "Translated fiction", created_at: "4 Nov 2026" };
-  const olderOnShelf = 42;
   const slots = Array.from({ length: MAX_BOOKS_PER_SHELF }, (_, i) => i);
   const filters = [
     { key: "all", label: "All" },
@@ -77,12 +76,13 @@
         return;
       }
       notFound = false;
+      // AC-024: GET /shelves/{shelf_id}/books already returns the shelf's books newest
+      // first, each with title, author and read status; no re-sorting is needed here.
       books = data.books.map((b) => ({
         id: b.id,
         title: b.title,
         author: b.author,
         is_read: b.is_read,
-        created_at: "",
       }));
     } catch {
       loadError = "The shelf's books could not be loaded. Try again.";
@@ -95,7 +95,7 @@
     load();
   });
 
-  const total = $derived(books.length + olderOnShelf);
+  const total = $derived(books.length);
   const isFull = $derived(total >= MAX_BOOKS_PER_SHELF);
   const spaces = $derived(MAX_BOOKS_PER_SHELF - total);
   const visible = $derived(
@@ -103,10 +103,10 @@
   );
   const countLine = $derived(
     filter === "all"
-      ? `${books.length} recent ${books.length === 1 ? "book" : "books"}, newest first.`
+      ? `${books.length} ${books.length === 1 ? "book" : "books"}, newest first.`
       : filter === "read"
-        ? `${visible.length} marked read of the ${books.length} most recent.`
-        : `${visible.length} still to read of the ${books.length} most recent.`,
+        ? `${visible.length} marked read of ${books.length}.`
+        : `${visible.length} still to read of ${books.length}.`,
   );
 
   async function addBook(e) {
@@ -144,7 +144,6 @@
           title: data.title,
           author: data.author,
           is_read: data.is_read,
-          created_at: "Just now",
         },
         ...books,
       ];
@@ -444,8 +443,8 @@
         <div class="mt-6 rounded-[6px] border px-6 py-10" style="border-color: {line}">
           {#if books.length === 0}
             <Empty
-              title="Nothing added recently"
-              description="The {olderOnShelf} earlier books on this shelf were added before 11 Nov 2026. Add a title and author above and it appears here first."
+              title="No books yet"
+              description="This shelf has no books yet. Add a title and author above and it appears here first."
             >
               {#snippet action()}
                 <Button
@@ -553,9 +552,6 @@
                   <div class="min-w-0 flex-1">
                     <p class="text-[16px] leading-snug">{b.title}</p>
                     <p class="mt-1 text-[14px]" style="color: {muted}">{b.author}</p>
-                    <p class="mt-1 text-[13px]" style="color: {muted}; {num}">
-                      Added {b.created_at}
-                    </p>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     {#if b.is_read}
@@ -637,12 +633,6 @@
             </li>
           {/each}
         </ul>
-
-        {#if filter === "all"}
-          <p class="border-t pt-4 text-[13px]" style="border-color: {line}; color: {muted}; {num}">
-            {olderOnShelf} older books on this shelf were added before 11 Nov 2026.
-          </p>
-        {/if}
       {/if}
     </section>
 

@@ -184,3 +184,51 @@ describe("ShelfDetail - add a book", () => {
     expect(postMock).not.toHaveBeenCalled();
   });
 });
+
+describe("ShelfDetail - book list display", () => {
+  it("[AC-024] lists the shelf's books newest-first, each with title, author and read status", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [
+          { id: "bk_newest", title: "Kairos", author: "Jenny Erpenbeck", is_read: true },
+          { id: "bk_older", title: "The Employees", author: "Olga Ravn", is_read: false },
+        ],
+      },
+      error: undefined,
+    });
+
+    const { container } = render(ShelfDetail);
+    await tick();
+    await tick();
+
+    const titles = Array.from(container.querySelectorAll("li p")).map((el) => el.textContent);
+    const kairosIndex = titles.findIndex((t) => t === "Kairos");
+    const employeesIndex = titles.findIndex((t) => t === "The Employees");
+    expect(kairosIndex).toBeGreaterThanOrEqual(0);
+    expect(employeesIndex).toBeGreaterThan(kairosIndex);
+
+    expect(screen.getByText("Kairos")).toBeTruthy();
+    expect(screen.getByText("Jenny Erpenbeck")).toBeTruthy();
+    expect(screen.getByText("The Employees")).toBeTruthy();
+    expect(screen.getByText("Olga Ravn")).toBeTruthy();
+    expect(screen.getAllByText("Read").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Not read").length).toBeGreaterThan(0);
+  });
+
+  it("[AC-025] shows the shelf with an empty book list and no error when it has no books", async () => {
+    getMock.mockResolvedValueOnce({ data: { books: [] }, error: undefined });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    expect(screen.getByText("No books yet")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "This shelf has no books yet. Add a title and author above and it appears here first.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Shelf not found")).toBeNull();
+    expect(screen.queryByText("The shelf's books could not be loaded. Try again.")).toBeNull();
+  });
+});
