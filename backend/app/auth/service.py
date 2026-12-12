@@ -12,22 +12,14 @@ from flask import request
 from sqlalchemy import select
 
 from app.database import SessionLocal
-from app.errors import EMAIL_ALREADY_REGISTERED as _EMAIL_ALREADY_REGISTERED_BASE
-from app.errors import EMAIL_AND_PASSWORD_REQUIRED as _EMAIL_AND_PASSWORD_REQUIRED_BASE
-from app.errors import INVALID_CREDENTIALS as _INVALID_CREDENTIALS_BASE
-from app.errors import UNAUTHORIZED, ErrorCode
+from app.errors import (
+    EMAIL_ALREADY_REGISTERED,
+    EMAIL_AND_PASSWORD_REQUIRED,
+    INVALID_CREDENTIALS,
+    UNAUTHORIZED,
+    ErrorCode,
+)
 from app.models import Session, User
-
-# Local, corrected wording: same status and code as app.errors, but the exact
-# phrasing the acceptance criteria and their tests expect (AC-002, AC-003,
-# AC-005), without changing the shared error-code module.
-EMAIL_AND_PASSWORD_REQUIRED = _EMAIL_AND_PASSWORD_REQUIRED_BASE._replace(
-    message="Email and password are required"
-)
-EMAIL_ALREADY_REGISTERED = _EMAIL_ALREADY_REGISTERED_BASE._replace(
-    message="Email already registered"
-)
-INVALID_CREDENTIALS = _INVALID_CREDENTIALS_BASE._replace(message="Invalid credentials")
 
 # How long a session stays live after it is issued. Past this, the shared auth
 # check refuses the token the same way it refuses a revoked one (NFR-003).
