@@ -42,6 +42,7 @@ from app.schemas import (
     SignupRequest,
     SignupResponse,
 )
+from app.shelves.service import ShelfError, create_shelf, list_shelves
 
 bp = APIBlueprint("api", __name__)
 
@@ -136,9 +137,7 @@ def get_shelves():
         return _error_response(exc.error_code)
 
     with SessionLocal() as db:
-        shelves = db.scalars(
-            select(Shelf).where(Shelf.user_id == user.id).order_by(Shelf.created_at.desc())
-        ).all()
+        shelves = list_shelves(db, user.id)
         return (
             ShelfListResponse(
                 shelves=[ShelfOut(id=shelf.id, name=shelf.name) for shelf in shelves]
@@ -156,18 +155,11 @@ def post_shelves(body: ShelfCreateRequest):
     except AuthError as exc:
         return _error_response(exc.error_code)
 
-    name = (body.name or "").strip()
-    if not name or len(name) > 100:
-        return _error_response(INVALID_SHELF_NAME)
-
     with SessionLocal() as db:
-        existing = db.scalar(select(Shelf).where(Shelf.user_id == user.id, Shelf.name == name))
-        if existing is not None:
-            return _error_response(SHELF_NAME_TAKEN)
-
-        shelf = Shelf(user_id=user.id, name=name)
-        db.add(shelf)
-        db.commit()
+        try:
+            shelf = create_shelf(db, user.id, body.name)
+        except ShelfError as exc:
+            return _error_response(exc.error_code)
         return ShelfOut(id=shelf.id, name=shelf.name).model_dump(), 201
 
 

@@ -64,6 +64,111 @@ describe("Shelves - sign out", () => {
   });
 });
 
+describe("Shelves - create a shelf", () => {
+  it("[AC-013] creates a shelf with a valid name and it appears in the list", async () => {
+    postMock.mockResolvedValueOnce({
+      data: { id: "shf_9", name: "Fiction" },
+      error: undefined,
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    const input = screen.getByLabelText("Shelf name");
+    await fireEvent.input(input, { target: { value: "Fiction" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Create shelf" }));
+    await tick();
+    await tick();
+
+    expect(postMock).toHaveBeenCalledWith("/shelves", { body: { name: "Fiction" } });
+    expect(screen.getByText("Fiction")).toBeTruthy();
+  });
+
+  it("[AC-014] shows a taken-name message and does not create the shelf", async () => {
+    postMock.mockResolvedValueOnce({
+      data: undefined,
+      error: { error: "shelf_name_taken", message: "That shelf name is already taken." },
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    const input = screen.getByLabelText("Shelf name");
+    await fireEvent.input(input, { target: { value: "Fiction" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Create shelf" }));
+    await tick();
+    await tick();
+
+    expect(
+      screen.getByText('That name is taken. You already have a shelf called "Fiction".'),
+    ).toBeTruthy();
+    expect(screen.getByText("Nothing on the shelf list yet")).toBeTruthy();
+  });
+
+  it("[AC-015] refuses an empty name without calling the server", async () => {
+    render(Shelves);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Create shelf" }));
+    await tick();
+
+    expect(screen.getByText("Give the shelf a name. An empty name will not save.")).toBeTruthy();
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it("[AC-015] refuses a name longer than 100 characters without calling the server", async () => {
+    render(Shelves);
+    await tick();
+    await tick();
+
+    const longName = "x".repeat(101);
+    const input = screen.getByLabelText("Shelf name");
+    await fireEvent.input(input, { target: { value: longName } });
+    await fireEvent.click(screen.getByRole("button", { name: "Create shelf" }));
+    await tick();
+
+    expect(
+      screen.getByText("That name is 101 characters. Shelf names are at most 100."),
+    ).toBeTruthy();
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it("[AC-016] creates another uniquely named shelf with no cap on how many exist", async () => {
+    getMock.mockReset();
+    getMock.mockResolvedValueOnce({
+      data: {
+        shelves: [
+          { id: "shf_1", name: "Fiction" },
+          { id: "shf_2", name: "Poetry" },
+        ],
+      },
+      error: undefined,
+    });
+    postMock.mockResolvedValueOnce({
+      data: { id: "shf_3", name: "Travel" },
+      error: undefined,
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    const input = screen.getByLabelText("Shelf name");
+    await fireEvent.input(input, { target: { value: "Travel" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Create shelf" }));
+    await tick();
+    await tick();
+
+    expect(postMock).toHaveBeenCalledWith("/shelves", { body: { name: "Travel" } });
+    expect(screen.getByText("Fiction")).toBeTruthy();
+    expect(screen.getByText("Poetry")).toBeTruthy();
+    expect(screen.getByText("Travel")).toBeTruthy();
+  });
+});
+
 describe("Shelves - own shelves only", () => {
   it("[AC-010] lists only the shelves GET /shelves returns for the signed-in person", async () => {
     getMock.mockReset();

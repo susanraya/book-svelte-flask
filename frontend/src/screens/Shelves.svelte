@@ -32,8 +32,8 @@
   let sync = $state("ok");
   let lastSynced = $state("");
   let justCreatedId = $state(null);
-  let nextId = 9;
   let signingOut = $state(false);
+  let creating = $state(false);
 
   const visible = $derived(
     shelves.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase())),
@@ -52,22 +52,44 @@
     return "";
   }
 
-  function createShelf(event) {
+  async function createShelf(event) {
     event.preventDefault();
-    const problem = checkName(newName, null);
-    if (problem) {
-      createError = problem;
+    const name = newName.trim();
+    // AC-015: an empty name, or one over 100 characters, is refused before any call.
+    if (!name) {
+      createError = "Give the shelf a name. An empty name will not save.";
       return;
     }
-    const name = newName.trim();
-    const shelf = { id: nextId++, name, created: "12 Dec 2026", books: 0, read: 0 };
-    shelves = [shelf, ...shelves];
-    justCreatedId = shelf.id;
+    if (name.length > 100) {
+      createError = "That name is " + name.length + " characters. Shelf names are at most 100.";
+      return;
+    }
+    creating = true;
     createError = "";
-    newName = "";
-    query = "";
-    notice = '"' + name + '" is on your list. Open it to add the first book.';
-    setTimeout(() => (justCreatedId = null), 1400);
+    try {
+      const { data, error } = await api.POST("/shelves", { body: { name } });
+      if (error) {
+        // AC-014: the server is the source of truth for whether the name is taken.
+        createError =
+          error.error === "shelf_name_taken"
+            ? 'That name is taken. You already have a shelf called "' + name + '".'
+            : error.message || "The shelf could not be created. Try again.";
+        return;
+      }
+      // AC-013 / AC-016: a uniquely named shelf is created with no cap on how many exist.
+      const shelf = { id: data.id, name: data.name, created: "", books: 0, read: 0 };
+      shelves = [shelf, ...shelves];
+      justCreatedId = shelf.id;
+      createError = "";
+      newName = "";
+      query = "";
+      notice = '"' + name + '" is on your list. Open it to add the first book.';
+      setTimeout(() => (justCreatedId = null), 1400);
+    } catch {
+      createError = "The shelf could not be created. Try again.";
+    } finally {
+      creating = false;
+    }
   }
 
   function startRename(shelf) {
@@ -211,10 +233,11 @@
           </div>
           <Button
             type="submit"
-            class="h-11 rounded-full px-6 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            disabled={creating}
+            class="h-11 rounded-full px-6 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
           >
-            Create shelf
+            {creating ? "Creating" : "Create shelf"}
           </Button>
         </div>
         <div class="mt-2 flex flex-wrap items-start justify-between gap-2" aria-live="polite">
