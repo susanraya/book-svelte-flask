@@ -3,6 +3,7 @@
 A personal bookshelf app.
 
 A person can:
+
 1. Sign up with an email and a password, sign in, and sign out. A signed-out person sees only the sign-in page.
 2. Create shelves. A shelf has a name of at most 100 characters. One person cannot have two shelves with the same name; the app says the name is taken.
 3. Add a book to one of their shelves, with a title and an author. Both are required.

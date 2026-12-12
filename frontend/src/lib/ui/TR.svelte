@@ -9,4 +9,6 @@
   }: { class?: string; children?: Snippet; [key: string]: unknown } = $props();
 </script>
 
-<tr {...rest} class={cx("transition-colors hover:bg-slate-50", className)}>{@render children?.()}</tr>
+<tr {...rest} class={cx("transition-colors hover:bg-slate-50", className)}
+  >{@render children?.()}</tr
+>
