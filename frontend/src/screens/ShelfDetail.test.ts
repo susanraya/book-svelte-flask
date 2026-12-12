@@ -4,14 +4,15 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import ShelfDetail from "./ShelfDetail.svelte";
 
-const { getMock, postMock, navigateMock } = vi.hoisted(() => ({
+const { getMock, postMock, patchMock, navigateMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
   postMock: vi.fn(),
+  patchMock: vi.fn(),
   navigateMock: vi.fn(),
 }));
 
 vi.mock("@/api/client", () => ({
-  api: { GET: getMock, POST: postMock },
+  api: { GET: getMock, POST: postMock, PATCH: patchMock },
 }));
 
 vi.mock("@/lib/navigate", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/lib/navigate", () => ({
 beforeEach(() => {
   getMock.mockReset();
   postMock.mockReset();
+  patchMock.mockReset();
   navigateMock.mockReset();
   getMock.mockResolvedValue({ data: { books: [] }, error: undefined });
 });
@@ -230,5 +232,89 @@ describe("ShelfDetail - book list display", () => {
     ).toBeTruthy();
     expect(screen.queryByText("Shelf not found")).toBeNull();
     expect(screen.queryByText("The shelf's books could not be loaded. Try again.")).toBeNull();
+  });
+});
+
+describe("ShelfDetail - toggle read status", () => {
+  it("[AC-026] marks a not-read book as read and calls the PATCH endpoint", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false }],
+      },
+      error: undefined,
+    });
+    patchMock.mockResolvedValueOnce({
+      data: { id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: true },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    expect(screen.getAllByText("Not read").length).toBeGreaterThan(0);
+    await fireEvent.click(screen.getByRole("button", { name: 'Mark "The Employees" as read' }));
+    await tick();
+    await tick();
+
+    expect(patchMock).toHaveBeenCalledWith("/books/{book_id}", {
+      params: { path: { book_id: "bk_1" } },
+      body: { title: "The Employees", author: "Olga Ravn", is_read: true },
+    });
+    expect(screen.getAllByText("Read").length).toBeGreaterThan(0);
+    expect(screen.getByText('"The Employees" is now marked read.')).toBeTruthy();
+  });
+
+  it("[AC-027] marks a read book as not-read and calls the PATCH endpoint", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_2", title: "Kairos", author: "Jenny Erpenbeck", is_read: true }],
+      },
+      error: undefined,
+    });
+    patchMock.mockResolvedValueOnce({
+      data: { id: "bk_2", title: "Kairos", author: "Jenny Erpenbeck", is_read: false },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    expect(screen.getAllByText("Read").length).toBeGreaterThan(0);
+    await fireEvent.click(screen.getByRole("button", { name: 'Mark "Kairos" as not read' }));
+    await tick();
+    await tick();
+
+    expect(patchMock).toHaveBeenCalledWith("/books/{book_id}", {
+      params: { path: { book_id: "bk_2" } },
+      body: { title: "Kairos", author: "Jenny Erpenbeck", is_read: false },
+    });
+    expect(screen.getAllByText("Not read").length).toBeGreaterThan(0);
+    expect(screen.getByText('"Kairos" is now marked not read.')).toBeTruthy();
+  });
+
+  it("[AC-026] shows a retry message and keeps the book unread when the PATCH call fails", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_3", title: "Flights", author: "Olga Tokarczuk", is_read: false }],
+      },
+      error: undefined,
+    });
+    patchMock.mockResolvedValueOnce({
+      data: undefined,
+      error: { error: "not_found", message: "Book not found." },
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Mark "Flights" as read' }));
+    await tick();
+    await tick();
+
+    expect(screen.getByText('"Flights" could not be updated. Try again.')).toBeTruthy();
+    expect(screen.getAllByText("Not read").length).toBeGreaterThan(0);
   });
 });

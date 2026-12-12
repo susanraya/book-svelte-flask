@@ -59,6 +59,8 @@
   let confirmId = $state(null);
   let loading = $state(true);
   let adding = $state(false);
+  let togglingId = $state(null);
+  let toggleError = $state("");
 
   async function load() {
     loading = true;
@@ -158,10 +160,29 @@
     }
   }
 
-  function toggleRead(id) {
-    books = books.map((b) => (b.id === id ? { ...b, is_read: !b.is_read } : b));
-    const b = books.find((x) => x.id === id);
-    flash = `"${b.title}" is now marked ${b.is_read ? "read" : "not read"}.`;
+  async function toggleRead(id) {
+    const current = books.find((x) => x.id === id);
+    if (!current || togglingId) return;
+    const nextRead = !current.is_read;
+    togglingId = id;
+    toggleError = "";
+    try {
+      const { data, error } = await api.PATCH("/books/{book_id}", {
+        params: { path: { book_id: id } },
+        body: { title: current.title, author: current.author, is_read: nextRead },
+      });
+      if (error) {
+        toggleError = `"${current.title}" could not be updated. Try again.`;
+        return;
+      }
+      // AC-026 / AC-027: the book's read status flips to what the PATCH call returns.
+      books = books.map((b) => (b.id === id ? { ...b, is_read: data.is_read } : b));
+      flash = `"${current.title}" is now marked ${data.is_read ? "read" : "not read"}.`;
+    } catch {
+      toggleError = `"${current.title}" could not be updated. Try again.`;
+    } finally {
+      togglingId = null;
+    }
   }
 
   function startEdit(b) {
@@ -366,6 +387,15 @@
     </Card>
 
     <div aria-live="polite" class="min-h-[8px]">
+      {#if toggleError}
+        <p
+          class="mt-6 flex items-center gap-2 rounded-[6px] border px-4 py-3 text-[14px]"
+          style="border-color: {line}"
+        >
+          <Icon name="AlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span class="flex-1">{toggleError}</span>
+        </p>
+      {/if}
       {#if loadError}
         <p
           class="mt-6 flex items-center gap-2 rounded-[6px] border px-4 py-3 text-[14px]"
@@ -570,10 +600,11 @@
                     <Button
                       type="button"
                       onclick={() => toggleRead(b.id)}
+                      disabled={togglingId === b.id}
                       aria-label={b.is_read
                         ? `Mark "${b.title}" as not read`
                         : `Mark "${b.title}" as read`}
-                      class="min-h-[44px] rounded-full border bg-transparent px-4 text-[13px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
+                      class="min-h-[44px] rounded-full border bg-transparent px-4 text-[13px] transition-opacity duration-200 hover:opacity-60 disabled:opacity-50 motion-reduce:transition-none {focus}"
                       style="border-color: {line}; color: {ink}; outline-color: {ink}"
                     >
                       {b.is_read ? "Mark not read" : "Mark read"}

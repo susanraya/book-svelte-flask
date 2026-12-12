@@ -15,10 +15,11 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.service import AuthError, bearer_token_from_header, login, logout, signup
 from app.auth.service import authenticate as auth_authenticate
+from app.books.service import BookError, update_book
 from app.database import SessionLocal
 from app.errors import BOOK_NOT_FOUND as _BOOK_NOT_FOUND_BASE
 from app.errors import SHELF_NOT_FOUND as _SHELF_NOT_FOUND_BASE
-from app.errors import TITLE_AND_AUTHOR_REQUIRED, ErrorCode
+from app.errors import ErrorCode
 from app.models import Book, Shelf, User
 from app.schemas import (
     BookCreateRequest,
@@ -324,24 +325,19 @@ def patch_books_by_book_id(path: PatchBooksByBookIdPath, body: BookUpdateRequest
     except AuthError as exc:
         return _error_response(exc.error_code)
 
-    title = (body.title or "").strip()
-    author = (body.author or "").strip()
-    if not title or not author:
-        return _error_response(TITLE_AND_AUTHOR_REQUIRED)
-
     with SessionLocal() as db:
         try:
             book = _owned_book(db, path.book_id, user.id)
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        book.title = title
-        book.author = author
-        if body.is_read is not None:
-            book.is_read = body.is_read
-        db.commit()
+        try:
+            result = update_book(db, book, body.title, body.author, body.is_read)
+        except BookError as exc:
+            return _error_response(exc.error_code)
+
         return BookOut(
-            id=book.id, title=book.title, author=book.author, is_read=book.is_read
+            id=result.id, title=result.title, author=result.author, is_read=result.is_read
         ).model_dump(), 200
 
 
