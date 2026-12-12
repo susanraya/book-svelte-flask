@@ -97,8 +97,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename a shelf under the same length and uniqueness rules. Returns 'not found' if not
-         * @description owned (AC-012).
+         * Rename a shelf under the same length and uniqueness rules (AC-017, AC-018, AC-019).
+         * @description Returns 'not found' if not owned (AC-012).
          */
         patch: operations["api_patch_shelves_by_shelf_id_shelves__shelf_id__patch"];
         trace?: never;

@@ -77,3 +77,26 @@ def create_shelf(db: DbSession, user_id: str, raw_name: str | None) -> ShelfResu
     db.add(shelf)
     db.commit()
     return ShelfResult(id=shelf.id, name=shelf.name)
+
+
+def rename_shelf(db: DbSession, shelf: Shelf, raw_name: str | None) -> ShelfResult:
+    """Rename `shelf` to `raw_name`, or raise ShelfError.
+
+    `shelf` must already be known to belong to the caller: this does not check
+    ownership. The new name must be 1..100 characters once trimmed (AC-017, AC-019)
+    and unique among the owner's own shelves, excluding the shelf itself (AC-017,
+    AC-018).
+    """
+    name = normalize_shelf_name(raw_name)
+
+    conflict = db.scalar(
+        select(Shelf).where(
+            Shelf.user_id == shelf.user_id, Shelf.name == name, Shelf.id != shelf.id
+        )
+    )
+    if conflict is not None:
+        raise ShelfError(SHELF_NAME_TAKEN)
+
+    shelf.name = name
+    db.commit()
+    return ShelfResult(id=shelf.id, name=shelf.name)

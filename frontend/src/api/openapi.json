@@ -347,8 +347,8 @@
         "tags": [
           "default"
         ],
-        "summary": "Rename a shelf under the same length and uniqueness rules. Returns 'not found' if not",
-        "description": "owned (AC-012).",
+        "summary": "Rename a shelf under the same length and uniqueness rules (AC-017, AC-018, AC-019).",
+        "description": "Returns 'not found' if not owned (AC-012).",
         "operationId": "api_patch_shelves_by_shelf_id_shelves__shelf_id__patch",
         "parameters": [
           {

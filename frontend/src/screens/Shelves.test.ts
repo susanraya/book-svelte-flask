@@ -4,14 +4,15 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import Shelves from "./Shelves.svelte";
 
-const { postMock, getMock, navigateMock } = vi.hoisted(() => ({
+const { postMock, getMock, patchMock, navigateMock } = vi.hoisted(() => ({
   postMock: vi.fn(),
   getMock: vi.fn(),
+  patchMock: vi.fn(),
   navigateMock: vi.fn(),
 }));
 
 vi.mock("@/api/client", () => ({
-  api: { POST: postMock, GET: getMock },
+  api: { POST: postMock, GET: getMock, PATCH: patchMock },
 }));
 
 vi.mock("@/lib/navigate", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/lib/navigate", () => ({
 beforeEach(() => {
   postMock.mockReset();
   getMock.mockReset();
+  patchMock.mockReset();
   getMock.mockResolvedValue({ data: { shelves: [] }, error: undefined });
   navigateMock.mockReset();
   window.localStorage.clear();
@@ -166,6 +168,119 @@ describe("Shelves - create a shelf", () => {
     expect(screen.getByText("Fiction")).toBeTruthy();
     expect(screen.getByText("Poetry")).toBeTruthy();
     expect(screen.getByText("Travel")).toBeTruthy();
+  });
+});
+
+describe("Shelves - rename a shelf", () => {
+  it("[AC-017] renames a shelf with a valid unique name", async () => {
+    getMock.mockReset();
+    getMock.mockResolvedValueOnce({
+      data: { shelves: [{ id: "shf_1", name: "Fiction" }] },
+      error: undefined,
+    });
+    patchMock.mockResolvedValueOnce({
+      data: { id: "shf_1", name: "Classics" },
+      error: undefined,
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await tick();
+
+    const input = screen.getByLabelText('New name for "Fiction"');
+    await fireEvent.input(input, { target: { value: "Classics" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await tick();
+    await tick();
+
+    expect(patchMock).toHaveBeenCalledWith("/shelves/{shelf_id}", {
+      params: { path: { shelf_id: "shf_1" } },
+      body: { name: "Classics" },
+    });
+    expect(screen.getByText("Classics")).toBeTruthy();
+    expect(screen.queryByText("Fiction")).toBeNull();
+  });
+
+  it("[AC-018] shows a taken-name message and leaves the name unchanged", async () => {
+    getMock.mockReset();
+    getMock.mockResolvedValueOnce({
+      data: { shelves: [{ id: "shf_1", name: "Fiction" }] },
+      error: undefined,
+    });
+    patchMock.mockResolvedValueOnce({
+      data: undefined,
+      error: { error: "shelf_name_taken", message: "That shelf name is already taken." },
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await tick();
+
+    const input = screen.getByLabelText('New name for "Fiction"');
+    await fireEvent.input(input, { target: { value: "Poetry" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await tick();
+    await tick();
+
+    expect(
+      screen.getByText('That name is taken. You already have a shelf called "Poetry".'),
+    ).toBeTruthy();
+    expect(screen.getByText("Fiction")).toBeTruthy();
+  });
+
+  it("[AC-019] refuses an empty name without calling the server", async () => {
+    getMock.mockReset();
+    getMock.mockResolvedValueOnce({
+      data: { shelves: [{ id: "shf_1", name: "Fiction" }] },
+      error: undefined,
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await tick();
+
+    const input = screen.getByLabelText('New name for "Fiction"');
+    await fireEvent.input(input, { target: { value: "" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await tick();
+
+    expect(screen.getByText("Give the shelf a name. An empty name will not save.")).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  it("[AC-019] refuses a name longer than 100 characters without calling the server", async () => {
+    getMock.mockReset();
+    getMock.mockResolvedValueOnce({
+      data: { shelves: [{ id: "shf_1", name: "Fiction" }] },
+      error: undefined,
+    });
+
+    render(Shelves);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await tick();
+
+    const longName = "x".repeat(101);
+    const input = screen.getByLabelText('New name for "Fiction"');
+    await fireEvent.input(input, { target: { value: longName } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await tick();
+
+    expect(
+      screen.getByText("That name is 101 characters. Shelf names are at most 100."),
+    ).toBeTruthy();
+    expect(patchMock).not.toHaveBeenCalled();
   });
 });
 

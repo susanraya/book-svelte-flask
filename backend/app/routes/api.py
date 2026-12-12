@@ -38,11 +38,10 @@ from app.schemas import (
     SignupResponse,
 )
 from app.shelves.service import (
-    INVALID_SHELF_NAME,
-    SHELF_NAME_TAKEN,
     ShelfError,
     create_shelf,
     list_shelves,
+    rename_shelf,
 )
 
 bp = APIBlueprint("api", __name__)
@@ -196,16 +195,12 @@ class PatchShelvesByShelfIdPath(BaseModel):
     responses={200: ShelfOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def patch_shelves_by_shelf_id(path: PatchShelvesByShelfIdPath, body: ShelfRenameRequest):
-    """Rename a shelf under the same length and uniqueness rules. Returns 'not found' if not
-    owned (AC-012)."""
+    """Rename a shelf under the same length and uniqueness rules (AC-017, AC-018, AC-019).
+    Returns 'not found' if not owned (AC-012)."""
     try:
         user = _current_user()
     except AuthError as exc:
         return _error_response(exc.error_code)
-
-    name = (body.name or "").strip()
-    if not name or len(name) > 100:
-        return _error_response(INVALID_SHELF_NAME)
 
     with SessionLocal() as db:
         try:
@@ -213,15 +208,12 @@ def patch_shelves_by_shelf_id(path: PatchShelvesByShelfIdPath, body: ShelfRename
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        conflict = db.scalar(
-            select(Shelf).where(Shelf.user_id == user.id, Shelf.name == name, Shelf.id != shelf.id)
-        )
-        if conflict is not None:
-            return _error_response(SHELF_NAME_TAKEN)
+        try:
+            renamed = rename_shelf(db, shelf, body.name)
+        except ShelfError as exc:
+            return _error_response(exc.error_code)
 
-        shelf.name = name
-        db.commit()
-        return ShelfOut(id=shelf.id, name=shelf.name).model_dump(), 200
+        return ShelfOut(id=renamed.id, name=renamed.name).model_dump(), 200
 
 
 class DeleteShelvesByShelfIdPath(BaseModel):
