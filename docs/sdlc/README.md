@@ -43,7 +43,7 @@ There is no email, no payments and no file uploads. All data is stored in Postgr
 | [Tests](testing/test-cases.md) | 0 tests |
 | [Deployment guide](deployment/deployment-guide.md) | deployed |
 | [Runbook](deployment/runbook.md) | deployed |
-| [Release notes](deployment/release-notes.md) | 2 releases |
+| [Release notes](deployment/release-notes.md) | 3 releases |
 | [Traceability matrix](traceability-matrix.md) | 14 requirements |
 | [Changelog](CHANGELOG.md) | 1 version |
 <!-- sdlc:auto:end contents -->
