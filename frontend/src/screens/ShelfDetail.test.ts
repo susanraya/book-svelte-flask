@@ -187,6 +187,72 @@ describe("ShelfDetail - add a book", () => {
     expect(screen.getAllByText("Title and author are required.").length).toBeGreaterThan(0);
     expect(postMock).not.toHaveBeenCalled();
   });
+
+  it("[AC-031] does not add the book and shows an in-page message when the shelf is full", async () => {
+    postMock.mockResolvedValueOnce({
+      data: undefined,
+      error: { error: "shelf_full", message: "This shelf is full." },
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.input(screen.getByLabelText("Title"), { target: { value: "Flights" } });
+    await fireEvent.input(screen.getByLabelText("Author"), {
+      target: { value: "Olga Tokarczuk" },
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Add to shelf" }));
+    await tick();
+    await tick();
+
+    expect(postMock).toHaveBeenCalledWith("/shelves/{shelf_id}/books", {
+      params: { path: { shelf_id: "shf_7c21" } },
+      body: { title: "Flights", author: "Olga Tokarczuk" },
+    });
+    expect(
+      screen.getByText('This shelf is full. Delete a book to make room for "Flights".'),
+    ).toBeTruthy();
+    expect(screen.queryByText("Flights")).toBeNull();
+  });
+
+  it("[AC-033] adds the book once the shelf has dropped below the limit after a deletion", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false }],
+      },
+      error: undefined,
+    });
+    deleteMock.mockResolvedValueOnce({ data: {}, error: undefined });
+    postMock.mockResolvedValueOnce({
+      data: { id: "bk_9", title: "Flights", author: "Olga Tokarczuk", is_read: false },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Delete "The Employees"' }));
+    await tick();
+    await fireEvent.click(screen.getByRole("button", { name: "Delete book" }));
+    await tick();
+    await tick();
+
+    await fireEvent.input(screen.getByLabelText("Title"), { target: { value: "Flights" } });
+    await fireEvent.input(screen.getByLabelText("Author"), {
+      target: { value: "Olga Tokarczuk" },
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Add to shelf" }));
+    await tick();
+    await tick();
+
+    expect(postMock).toHaveBeenCalledWith("/shelves/{shelf_id}/books", {
+      params: { path: { shelf_id: "shf_7c21" } },
+      body: { title: "Flights", author: "Olga Tokarczuk" },
+    });
+    expect(screen.getByText("Flights")).toBeTruthy();
+  });
 });
 
 describe("ShelfDetail - book list display", () => {

@@ -62,6 +62,8 @@
   let adding = $state(false);
   let togglingId = $state(null);
   let toggleError = $state("");
+  let deletingId = $state(null);
+  let deleteError = $state("");
 
   async function load() {
     loading = true;
@@ -121,10 +123,6 @@
     authorError = a ? "" : "Title and author are required.";
     formNotice = "";
     if (!t || !a) return;
-    if (isFull) {
-      formNotice = `This shelf is full. Delete a book to make room for "${t}".`;
-      return;
-    }
     adding = true;
     try {
       const { data, error } = await api.POST("/shelves/{shelf_id}/books", {
@@ -135,6 +133,10 @@
         if (error.error === "title_and_author_required") {
           titleError = "Title and author are required.";
           authorError = "Title and author are required.";
+        } else if (error.error === "shelf_full") {
+          // AC-031: the server is the source of truth for the configured limit
+          // (AC-032); its "shelf full" answer is what keeps the book off the shelf.
+          formNotice = `This shelf is full. Delete a book to make room for "${t}".`;
         } else {
           formNotice = error.message || "The book could not be added. Try again.";
         }
@@ -234,11 +236,28 @@
     }
   }
 
-  function removeBook(id) {
+  async function removeBook(id) {
     const b = books.find((x) => x.id === id);
-    books = books.filter((x) => x.id !== id);
-    confirmId = null;
-    flash = `Deleted "${b.title}". One space is free on this shelf.`;
+    if (!b || deletingId) return;
+    deletingId = id;
+    deleteError = "";
+    try {
+      const { error } = await api.DELETE("/books/{book_id}", {
+        params: { path: { book_id: id } },
+      });
+      if (error) {
+        deleteError = `"${b.title}" could not be deleted. Try again.`;
+        return;
+      }
+      // AC-030: the book is removed from the shelf and no longer appears in the list.
+      books = books.filter((x) => x.id !== id);
+      confirmId = null;
+      flash = `Deleted "${b.title}". One space is free on this shelf.`;
+    } catch {
+      deleteError = `"${b.title}" could not be deleted. Try again.`;
+    } finally {
+      deletingId = null;
+    }
   }
 
   function refresh() {
@@ -393,11 +412,9 @@
           <div class="flex items-end">
             <Button
               type="submit"
-              disabled={isFull || adding}
-              class="mt-2 min-h-[44px] w-full rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-100 motion-reduce:transition-none sm:w-auto {focus}"
-              style="background: {isFull ? 'rgba(23, 23, 23, 0.08)' : ink}; color: {isFull
-                ? muted
-                : paper}; outline-color: {ink}"
+              disabled={adding}
+              class="mt-2 min-h-[44px] w-full rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-80 motion-reduce:transition-none sm:w-auto {focus}"
+              style="background: {ink}; color: {paper}; outline-color: {ink}"
             >
               <Icon name="Plus" class="mr-1 h-4 w-4" aria-hidden="true" />
               {adding ? "Adding…" : "Add to shelf"}
@@ -421,6 +438,15 @@
         >
           <Icon name="AlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
           <span class="flex-1">{toggleError}</span>
+        </p>
+      {/if}
+      {#if deleteError}
+        <p
+          class="mt-6 flex items-center gap-2 rounded-[6px] border px-4 py-3 text-[14px]"
+          style="border-color: {line}"
+        >
+          <Icon name="AlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span class="flex-1">{deleteError}</span>
         </p>
       {/if}
       {#if loadError}
@@ -682,9 +708,10 @@
                       <Button
                         type="button"
                         onclick={() => removeBook(b.id)}
-                        class="min-h-[44px] rounded-full px-5 text-[13px] transition-opacity duration-200 hover:opacity-80 motion-reduce:transition-none {focus}"
+                        disabled={deletingId === b.id}
+                        class="min-h-[44px] rounded-full px-5 text-[13px] transition-opacity duration-200 hover:opacity-80 disabled:opacity-50 motion-reduce:transition-none {focus}"
                         style="background: {ink}; color: {paper}; outline-color: {ink}"
-                        >Delete book</Button
+                        >{deletingId === b.id ? "Deleting…" : "Delete book"}</Button
                       >
                     </span>
                   </div>

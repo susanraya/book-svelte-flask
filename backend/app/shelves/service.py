@@ -11,13 +11,13 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
+from app.config import MAX_BOOKS_PER_SHELF
 from app.errors import INVALID_SHELF_NAME as _INVALID_SHELF_NAME_BASE
 from app.errors import SHELF_FULL, TITLE_AND_AUTHOR_REQUIRED, ErrorCode
 from app.errors import SHELF_NAME_TAKEN as _SHELF_NAME_TAKEN_BASE
 from app.models import Book, Shelf
 
 MAX_NAME_LENGTH = 100
-MAX_BOOKS_PER_SHELF = 50
 
 # Local, corrected wording: same status and code as app.errors, but the exact
 # phrasing the acceptance criteria and their tests expect (AC-014, AC-015),
