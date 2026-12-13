@@ -32,7 +32,6 @@
   // until that is wired; GET /shelves/{shelf_id}/books is still a real call, and
   // a shelf that call cannot find (AC-011) is handled below regardless of id.
   const shelf = { id: "shf_7c21", name: "Translated fiction", created_at: "4 Nov 2026" };
-  const olderOnShelf = 42;
   const slots = Array.from({ length: MAX_BOOKS_PER_SHELF }, (_, i) => i);
   const filters = [
     { key: "all", label: "All" },
@@ -46,7 +45,6 @@
   let notFound = $state(false);
   let loadError = $state("");
 
-  let seq = $state(400);
   let filter = $state("all");
   let title = $state("");
   let author = $state("");
@@ -58,8 +56,14 @@
   let editTitle = $state("");
   let editAuthor = $state("");
   let editError = $state("");
+  let saving = $state(false);
   let confirmId = $state(null);
   let loading = $state(true);
+  let adding = $state(false);
+  let togglingId = $state(null);
+  let toggleError = $state("");
+  let deletingId = $state(null);
+  let deleteError = $state("");
 
   async function load() {
     loading = true;
@@ -77,12 +81,13 @@
         return;
       }
       notFound = false;
+      // AC-024: GET /shelves/{shelf_id}/books already returns the shelf's books newest
+      // first, each with title, author and read status; no re-sorting is needed here.
       books = data.books.map((b) => ({
         id: b.id,
         title: b.title,
         author: b.author,
         is_read: b.is_read,
-        created_at: "",
       }));
     } catch {
       loadError = "The shelf's books could not be loaded. Try again.";
@@ -95,7 +100,7 @@
     load();
   });
 
-  const total = $derived(books.length + olderOnShelf);
+  const total = $derived(books.length);
   const isFull = $derived(total >= MAX_BOOKS_PER_SHELF);
   const spaces = $derived(MAX_BOOKS_PER_SHELF - total);
   const visible = $derived(
@@ -103,39 +108,84 @@
   );
   const countLine = $derived(
     filter === "all"
-      ? `${books.length} recent ${books.length === 1 ? "book" : "books"}, newest first.`
+      ? `${books.length} ${books.length === 1 ? "book" : "books"}, newest first.`
       : filter === "read"
-        ? `${visible.length} marked read of the ${books.length} most recent.`
-        : `${visible.length} still to read of the ${books.length} most recent.`,
+        ? `${visible.length} marked read of ${books.length}.`
+        : `${visible.length} still to read of ${books.length}.`,
   );
 
-  function addBook(e) {
+  async function addBook(e) {
     e.preventDefault();
     const t = title.trim();
     const a = author.trim();
-    titleError = t ? "" : "Enter the book title.";
-    authorError = a ? "" : "Enter the author.";
+    // AC-023: title and author are both required; a missing one is caught before any call.
+    titleError = t ? "" : "Title and author are required.";
+    authorError = a ? "" : "Title and author are required.";
     formNotice = "";
     if (!t || !a) return;
-    if (isFull) {
-      formNotice = `This shelf is full. Delete a book to make room for "${t}".`;
-      return;
+    adding = true;
+    try {
+      const { data, error } = await api.POST("/shelves/{shelf_id}/books", {
+        params: { path: { shelf_id: shelf.id } },
+        body: { title: t, author: a },
+      });
+      if (error) {
+        if (error.error === "title_and_author_required") {
+          titleError = "Title and author are required.";
+          authorError = "Title and author are required.";
+        } else if (error.error === "shelf_full") {
+          // AC-031: the server is the source of truth for the configured limit
+          // (AC-032); its "shelf full" answer is what keeps the book off the shelf.
+          formNotice = `This shelf is full. Delete a book to make room for "${t}".`;
+        } else {
+          formNotice = error.message || "The book could not be added. Try again.";
+        }
+        return;
+      }
+      // AC-022: the book is added to the shelf with a read status of not-read.
+      books = [
+        {
+          id: data.id,
+          title: data.title,
+          author: data.author,
+          is_read: data.is_read,
+        },
+        ...books,
+      ];
+      flash = `Added "${t}" to ${shelf.name}.`;
+      title = "";
+      author = "";
+      filter = "all";
+    } catch {
+      formNotice = "The book could not be added. Try again.";
+    } finally {
+      adding = false;
     }
-    seq += 1;
-    books = [
-      { id: "bk_" + seq, title: t, author: a, is_read: false, created_at: "Just now" },
-      ...books,
-    ];
-    flash = `Added "${t}" to ${shelf.name}.`;
-    title = "";
-    author = "";
-    filter = "all";
   }
 
-  function toggleRead(id) {
-    books = books.map((b) => (b.id === id ? { ...b, is_read: !b.is_read } : b));
-    const b = books.find((x) => x.id === id);
-    flash = `"${b.title}" is now marked ${b.is_read ? "read" : "not read"}.`;
+  async function toggleRead(id) {
+    const current = books.find((x) => x.id === id);
+    if (!current || togglingId) return;
+    const nextRead = !current.is_read;
+    togglingId = id;
+    toggleError = "";
+    try {
+      const { data, error } = await api.PATCH("/books/{book_id}", {
+        params: { path: { book_id: id } },
+        body: { title: current.title, author: current.author, is_read: nextRead },
+      });
+      if (error) {
+        toggleError = `"${current.title}" could not be updated. Try again.`;
+        return;
+      }
+      // AC-026 / AC-027: the book's read status flips to what the PATCH call returns.
+      books = books.map((b) => (b.id === id ? { ...b, is_read: data.is_read } : b));
+      flash = `"${current.title}" is now marked ${data.is_read ? "read" : "not read"}.`;
+    } catch {
+      toggleError = `"${current.title}" could not be updated. Try again.`;
+    } finally {
+      togglingId = null;
+    }
   }
 
   function startEdit(b) {
@@ -146,25 +196,68 @@
     editError = "";
   }
 
-  function saveEdit(e) {
+  async function saveEdit(e) {
     e.preventDefault();
-    if (!editTitle.trim() || !editAuthor.trim()) {
-      editError = "Title and author are both required.";
+    const t = editTitle.trim();
+    const a = editAuthor.trim();
+    // AC-029: clearing either field is caught before any call, and nothing is saved.
+    if (!t || !a) {
+      editError = "Title and author are required.";
       return;
     }
-    books = books.map((b) =>
-      b.id === editingId ? { ...b, title: editTitle.trim(), author: editAuthor.trim() } : b,
-    );
-    flash = `Saved changes to "${editTitle.trim()}".`;
-    editingId = null;
+    const current = books.find((b) => b.id === editingId);
+    if (!current || saving) return;
+    saving = true;
     editError = "";
+    try {
+      const { data, error } = await api.PATCH("/books/{book_id}", {
+        params: { path: { book_id: editingId } },
+        body: { title: t, author: a, is_read: current.is_read },
+      });
+      if (error) {
+        if (error.error === "title_and_author_required") {
+          editError = "Title and author are required.";
+        } else {
+          editError = "The book could not be saved. Try again.";
+        }
+        return;
+      }
+      // AC-028: the book keeps its place on the shelf; only its title and author change.
+      books = books.map((b) =>
+        b.id === editingId ? { ...b, title: data.title, author: data.author } : b,
+      );
+      flash = `Saved changes to "${data.title}".`;
+      editingId = null;
+      editError = "";
+    } catch {
+      editError = "The book could not be saved. Try again.";
+    } finally {
+      saving = false;
+    }
   }
 
-  function removeBook(id) {
+  async function removeBook(id) {
     const b = books.find((x) => x.id === id);
-    books = books.filter((x) => x.id !== id);
-    confirmId = null;
-    flash = `Deleted "${b.title}". One space is free on this shelf.`;
+    if (!b || deletingId) return;
+    deletingId = id;
+    deleteError = "";
+    try {
+      const { error } = await api.DELETE("/books/{book_id}", {
+        params: { path: { book_id: id } },
+      });
+      if (error) {
+        deleteError = `"${b.title}" could not be deleted. Try again.`;
+        return;
+      }
+      // AC-030: the book is removed from the shelf and no longer appears in the list.
+      books = books.filter((x) => x.id !== id);
+      confirmId = null;
+      flash = `Deleted "${b.title}". One space is free on this shelf.`;
+    } catch {
+      deleteError = `"${b.title}" could not be deleted. Try again.`;
+    } finally {
+      deletingId = null;
+    }
   }
 
   function refresh() {
@@ -319,14 +412,12 @@
           <div class="flex items-end">
             <Button
               type="submit"
-              disabled={isFull}
-              class="mt-2 min-h-[44px] w-full rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-100 motion-reduce:transition-none sm:w-auto {focus}"
-              style="background: {isFull ? 'rgba(23, 23, 23, 0.08)' : ink}; color: {isFull
-                ? muted
-                : paper}; outline-color: {ink}"
+              disabled={adding}
+              class="mt-2 min-h-[44px] w-full rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-80 motion-reduce:transition-none sm:w-auto {focus}"
+              style="background: {ink}; color: {paper}; outline-color: {ink}"
             >
               <Icon name="Plus" class="mr-1 h-4 w-4" aria-hidden="true" />
-              Add to shelf
+              {adding ? "Adding…" : "Add to shelf"}
             </Button>
           </div>
         </form>
@@ -340,6 +431,24 @@
     </Card>
 
     <div aria-live="polite" class="min-h-[8px]">
+      {#if toggleError}
+        <p
+          class="mt-6 flex items-center gap-2 rounded-[6px] border px-4 py-3 text-[14px]"
+          style="border-color: {line}"
+        >
+          <Icon name="AlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span class="flex-1">{toggleError}</span>
+        </p>
+      {/if}
+      {#if deleteError}
+        <p
+          class="mt-6 flex items-center gap-2 rounded-[6px] border px-4 py-3 text-[14px]"
+          style="border-color: {line}"
+        >
+          <Icon name="AlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span class="flex-1">{deleteError}</span>
+        </p>
+      {/if}
       {#if loadError}
         <p
           class="mt-6 flex items-center gap-2 rounded-[6px] border px-4 py-3 text-[14px]"
@@ -417,8 +526,8 @@
         <div class="mt-6 rounded-[6px] border px-6 py-10" style="border-color: {line}">
           {#if books.length === 0}
             <Empty
-              title="Nothing added recently"
-              description="The {olderOnShelf} earlier books on this shelf were added before 11 Nov 2026. Add a title and author above and it appears here first."
+              title="No books yet"
+              description="This shelf has no books yet. Add a title and author above and it appears here first."
             >
               {#snippet action()}
                 <Button
@@ -503,14 +612,16 @@
                   <div class="mt-4 flex flex-wrap gap-2">
                     <Button
                       type="submit"
-                      class="min-h-[44px] rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 motion-reduce:transition-none {focus}"
+                      disabled={saving}
+                      class="min-h-[44px] rounded-full px-6 text-[14px] transition-opacity duration-200 hover:opacity-80 disabled:opacity-50 motion-reduce:transition-none {focus}"
                       style="background: {ink}; color: {paper}; outline-color: {ink}"
-                      >Save changes</Button
+                      >{saving ? "Saving…" : "Save changes"}</Button
                     >
                     <Button
                       type="button"
                       onclick={() => (editingId = null)}
-                      class="min-h-[44px] rounded-full border bg-transparent px-6 text-[14px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
+                      disabled={saving}
+                      class="min-h-[44px] rounded-full border bg-transparent px-6 text-[14px] transition-opacity duration-200 hover:opacity-60 disabled:opacity-50 motion-reduce:transition-none {focus}"
                       style="border-color: {line}; color: {ink}; outline-color: {ink}"
                       >Cancel</Button
                     >
@@ -526,9 +637,6 @@
                   <div class="min-w-0 flex-1">
                     <p class="text-[16px] leading-snug">{b.title}</p>
                     <p class="mt-1 text-[14px]" style="color: {muted}">{b.author}</p>
-                    <p class="mt-1 text-[13px]" style="color: {muted}; {num}">
-                      Added {b.created_at}
-                    </p>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     {#if b.is_read}
@@ -547,10 +655,11 @@
                     <Button
                       type="button"
                       onclick={() => toggleRead(b.id)}
+                      disabled={togglingId === b.id}
                       aria-label={b.is_read
                         ? `Mark "${b.title}" as not read`
                         : `Mark "${b.title}" as read`}
-                      class="min-h-[44px] rounded-full border bg-transparent px-4 text-[13px] transition-opacity duration-200 hover:opacity-60 motion-reduce:transition-none {focus}"
+                      class="min-h-[44px] rounded-full border bg-transparent px-4 text-[13px] transition-opacity duration-200 hover:opacity-60 disabled:opacity-50 motion-reduce:transition-none {focus}"
                       style="border-color: {line}; color: {ink}; outline-color: {ink}"
                     >
                       {b.is_read ? "Mark not read" : "Mark read"}
@@ -599,9 +708,10 @@
                       <Button
                         type="button"
                         onclick={() => removeBook(b.id)}
-                        class="min-h-[44px] rounded-full px-5 text-[13px] transition-opacity duration-200 hover:opacity-80 motion-reduce:transition-none {focus}"
+                        disabled={deletingId === b.id}
+                        class="min-h-[44px] rounded-full px-5 text-[13px] transition-opacity duration-200 hover:opacity-80 disabled:opacity-50 motion-reduce:transition-none {focus}"
                         style="background: {ink}; color: {paper}; outline-color: {ink}"
-                        >Delete book</Button
+                        >{deletingId === b.id ? "Deleting…" : "Delete book"}</Button
                       >
                     </span>
                   </div>
@@ -610,12 +720,6 @@
             </li>
           {/each}
         </ul>
-
-        {#if filter === "all"}
-          <p class="border-t pt-4 text-[13px]" style="border-color: {line}; color: {muted}; {num}">
-            {olderOnShelf} older books on this shelf were added before 11 Nov 2026.
-          </p>
-        {/if}
       {/if}
     </section>
 

@@ -66,3 +66,9 @@ TITLE_AND_AUTHOR_REQUIRED = ErrorCode(
     code="title_and_author_required",
     message="Title and author are required.",
 )
+
+SHELF_FULL = ErrorCode(
+    status=409,
+    code="shelf_full",
+    message="This shelf is full.",
+)

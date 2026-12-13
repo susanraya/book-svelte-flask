@@ -28,29 +28,20 @@
   let editName = $state("");
   let editError = $state("");
   let confirmId = $state(null);
+  let deleting = $state(false);
+  let deleteError = $state("");
   let loading = $state(true);
   let sync = $state("ok");
   let lastSynced = $state("");
   let justCreatedId = $state(null);
   let signingOut = $state(false);
   let creating = $state(false);
+  let renaming = $state(false);
 
   const visible = $derived(
     shelves.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase())),
   );
   const totalBooks = $derived(shelves.reduce((n, s) => n + s.books, 0));
-
-  function checkName(name, ignoreId) {
-    const v = name.trim();
-    if (!v) return "Give the shelf a name. An empty name will not save.";
-    if (v.length > 100)
-      return "That name is " + v.length + " characters. Shelf names are at most 100.";
-    const clash = shelves.find(
-      (s) => s.id !== ignoreId && s.name.toLowerCase() === v.toLowerCase(),
-    );
-    if (clash) return 'That name is taken. You already have a shelf called "' + clash.name + '".';
-    return "";
-  }
 
   async function createShelf(event) {
     event.preventDefault();
@@ -100,28 +91,75 @@
     notice = "";
   }
 
-  function saveRename(event, shelf) {
+  async function saveRename(event, shelf) {
     event.preventDefault();
-    const problem = checkName(editName, shelf.id);
-    if (problem) {
-      editError = problem;
+    const name = editName.trim();
+    // AC-019: an empty name, or one over 100 characters, is refused before any call.
+    if (!name) {
+      editError = "Give the shelf a name. An empty name will not save.";
       return;
     }
-    const was = shelf.name;
-    shelves = shelves.map((s) => (s.id === shelf.id ? { ...s, name: editName.trim() } : s));
-    notice = '"' + was + '" is now called "' + editName.trim() + '".';
-    editingId = null;
+    if (name.length > 100) {
+      editError = "That name is " + name.length + " characters. Shelf names are at most 100.";
+      return;
+    }
+    renaming = true;
     editError = "";
+    try {
+      const { data, error } = await api.PATCH("/shelves/{shelf_id}", {
+        params: { path: { shelf_id: shelf.id } },
+        body: { name },
+      });
+      if (error) {
+        // AC-018: the server is the source of truth for whether the name is taken.
+        editError =
+          error.error === "shelf_name_taken"
+            ? 'That name is taken. You already have a shelf called "' + name + '".'
+            : error.message || "The shelf could not be renamed. Try again.";
+        return;
+      }
+      // AC-017: the shelf's name is updated once it is unique and within the length limit.
+      const was = shelf.name;
+      shelves = shelves.map((s) => (s.id === shelf.id ? { ...s, name: data.name } : s));
+      notice = '"' + was + '" is now called "' + data.name + '".';
+      editingId = null;
+      editError = "";
+    } catch {
+      editError = "The shelf could not be renamed. Try again.";
+    } finally {
+      renaming = false;
+    }
   }
 
-  function removeShelf(shelf) {
-    shelves = shelves.filter((s) => s.id !== shelf.id);
-    confirmId = null;
-    notice =
-      'Deleted "' +
-      shelf.name +
-      '"' +
-      (shelf.books ? " and the " + shelf.books + " books on it." : ".");
+  async function removeShelf(shelf) {
+    deleting = true;
+    deleteError = "";
+    try {
+      const { error } = await api.DELETE("/shelves/{shelf_id}", {
+        params: { path: { shelf_id: shelf.id } },
+      });
+      if (error) {
+        // AC-021: once the shelf is gone, trying to reach it again is "not found".
+        deleteError =
+          error.error === "not_found"
+            ? "That shelf no longer exists. It may already have been deleted."
+            : error.message || "The shelf could not be deleted. Try again.";
+        return;
+      }
+      // AC-020: the shelf and every book on it are removed together.
+      shelves = shelves.filter((s) => s.id !== shelf.id);
+      confirmId = null;
+      deleteError = "";
+      notice =
+        'Deleted "' +
+        shelf.name +
+        '"' +
+        (shelf.books ? " and the " + shelf.books + " books on it." : ".");
+    } catch {
+      deleteError = "The shelf could not be deleted. Try again.";
+    } finally {
+      deleting = false;
+    }
   }
 
   async function refresh() {
@@ -426,10 +464,11 @@
                     />
                     <Button
                       type="submit"
-                      class="h-11 rounded-full px-5 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      disabled={renaming}
+                      class="h-11 rounded-full px-5 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                       style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
                     >
-                      Save name
+                      {renaming ? "Saving" : "Save name"}
                     </Button>
                     <Button
                       onclick={() => {
@@ -466,26 +505,41 @@
                   </div>
                 </form>
               {:else if confirmId === shelf.id}
-                <div class="flex flex-wrap items-center gap-4 px-2 py-5">
-                  <p class="min-w-[240px] flex-1 text-[14px]">
-                    Delete "{shelf.name}"{shelf.books
-                      ? " and the " + shelf.books + " books on it"
-                      : ""}? This cannot be undone.
-                  </p>
-                  <Button
-                    onclick={() => removeShelf(shelf)}
-                    class="h-11 rounded-full px-5 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
-                  >
-                    Yes, delete shelf
-                  </Button>
-                  <Button
-                    onclick={() => (confirmId = null)}
-                    class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
-                  >
-                    Keep it
-                  </Button>
+                <div class="px-2 py-5">
+                  <div class="flex flex-wrap items-center gap-4">
+                    <p class="min-w-[240px] flex-1 text-[14px]">
+                      Delete "{shelf.name}"{shelf.books
+                        ? " and the " + shelf.books + " books on it"
+                        : ""}? This cannot be undone.
+                    </p>
+                    <Button
+                      onclick={() => removeShelf(shelf)}
+                      disabled={deleting}
+                      class="h-11 rounded-full px-5 text-[14px] font-medium transition-opacity duration-200 ease-in-out hover:opacity-90 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="background-color: {brand.primaryColor}; color: {brand.backgroundColor}; outline-color: {brand.primaryColor};"
+                    >
+                      {deleting ? "Deleting" : "Yes, delete shelf"}
+                    </Button>
+                    <Button
+                      onclick={() => {
+                        confirmId = null;
+                        deleteError = "";
+                      }}
+                      class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"
+                    >
+                      Keep it
+                    </Button>
+                  </div>
+                  {#if deleteError}
+                    <p
+                      class="mt-2 flex items-start gap-2 text-[13px] font-medium"
+                      aria-live="polite"
+                    >
+                      <Icon name="AlertCircle" class="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{deleteError}</span>
+                    </p>
+                  {/if}
                 </div>
               {:else}
                 <div class="flex flex-wrap items-center gap-4 px-2 py-4">
@@ -556,6 +610,7 @@
                         confirmId = shelf.id;
                         editingId = null;
                         notice = "";
+                        deleteError = "";
                       }}
                       class="h-11 rounded-full border px-4 text-[14px] transition-colors duration-200 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                       style="border-color: {line}; background-color: transparent; color: {brand.primaryColor}; outline-color: {brand.primaryColor};"

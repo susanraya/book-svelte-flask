@@ -97,8 +97,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename a shelf under the same length and uniqueness rules. Returns 'not found' if not
-         * @description owned (AC-012).
+         * Rename a shelf under the same length and uniqueness rules (AC-017, AC-018, AC-019).
+         * @description Returns 'not found' if not owned (AC-012).
          */
         patch: operations["api_patch_shelves_by_shelf_id_shelves__shelf_id__patch"];
         trace?: never;
@@ -117,8 +117,8 @@ export interface paths {
         get: operations["api_get_shelves_by_shelf_id_books_shelves__shelf_id__books_get"];
         put?: never;
         /**
-         * Add a book with required title and author as not-read. Returns 'title and author are
-         * @description required' when missing, 'not found' if the shelf is not owned (AC-012).
+         * Add a book with required title and author as not-read. Returns 'shelf full' when at
+         * @description MAX_BOOKS_PER_SHELF, 'title and author are required' when missing, 'not found' if the shelf<br/>is not owned (AC-022, AC-023).
          */
         post: operations["api_post_shelves_by_shelf_id_books_shelves__shelf_id__books_post"];
         delete?: never;
@@ -798,6 +798,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

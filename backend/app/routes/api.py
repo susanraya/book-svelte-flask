@@ -11,15 +11,15 @@ from __future__ import annotations
 
 from flask_openapi3 import APIBlueprint
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.service import AuthError, bearer_token_from_header, login, logout, signup
 from app.auth.service import authenticate as auth_authenticate
+from app.books.service import BookError, update_book
 from app.database import SessionLocal
 from app.errors import BOOK_NOT_FOUND as _BOOK_NOT_FOUND_BASE
 from app.errors import SHELF_NOT_FOUND as _SHELF_NOT_FOUND_BASE
-from app.errors import TITLE_AND_AUTHOR_REQUIRED, ErrorCode
+from app.errors import ErrorCode
 from app.models import Book, Shelf, User
 from app.schemas import (
     BookCreateRequest,
@@ -38,11 +38,13 @@ from app.schemas import (
     SignupResponse,
 )
 from app.shelves.service import (
-    INVALID_SHELF_NAME,
-    SHELF_NAME_TAKEN,
     ShelfError,
+    add_book,
     create_shelf,
+    delete_shelf,
+    list_books,
     list_shelves,
+    rename_shelf,
 )
 
 bp = APIBlueprint("api", __name__)
@@ -196,16 +198,12 @@ class PatchShelvesByShelfIdPath(BaseModel):
     responses={200: ShelfOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def patch_shelves_by_shelf_id(path: PatchShelvesByShelfIdPath, body: ShelfRenameRequest):
-    """Rename a shelf under the same length and uniqueness rules. Returns 'not found' if not
-    owned (AC-012)."""
+    """Rename a shelf under the same length and uniqueness rules (AC-017, AC-018, AC-019).
+    Returns 'not found' if not owned (AC-012)."""
     try:
         user = _current_user()
     except AuthError as exc:
         return _error_response(exc.error_code)
-
-    name = (body.name or "").strip()
-    if not name or len(name) > 100:
-        return _error_response(INVALID_SHELF_NAME)
 
     with SessionLocal() as db:
         try:
@@ -213,15 +211,12 @@ def patch_shelves_by_shelf_id(path: PatchShelvesByShelfIdPath, body: ShelfRename
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        conflict = db.scalar(
-            select(Shelf).where(Shelf.user_id == user.id, Shelf.name == name, Shelf.id != shelf.id)
-        )
-        if conflict is not None:
-            return _error_response(SHELF_NAME_TAKEN)
+        try:
+            renamed = rename_shelf(db, shelf, body.name)
+        except ShelfError as exc:
+            return _error_response(exc.error_code)
 
-        shelf.name = name
-        db.commit()
-        return ShelfOut(id=shelf.id, name=shelf.name).model_dump(), 200
+        return ShelfOut(id=renamed.id, name=renamed.name).model_dump(), 200
 
 
 class DeleteShelvesByShelfIdPath(BaseModel):
@@ -242,8 +237,7 @@ def delete_shelves_by_shelf_id(path: DeleteShelvesByShelfIdPath):
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        db.delete(shelf)
-        db.commit()
+        delete_shelf(db, shelf)
         return "", 204
 
 
@@ -269,9 +263,7 @@ def get_shelves_by_shelf_id_books(path: GetShelvesByShelfIdBooksPath):
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        books = db.scalars(
-            select(Book).where(Book.shelf_id == shelf.id).order_by(Book.created_at.desc())
-        ).all()
+        books = list_books(db, shelf)
         return (
             ShelfBooksResponse(
                 books=[
@@ -289,20 +281,16 @@ class PostShelvesByShelfIdBooksPath(BaseModel):
 
 @bp.post(
     "/shelves/<shelf_id>/books",
-    responses={201: BookOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut},
+    responses={201: BookOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def post_shelves_by_shelf_id_books(path: PostShelvesByShelfIdBooksPath, body: BookCreateRequest):
-    """Add a book with required title and author as not-read. Returns 'title and author are
-    required' when missing, 'not found' if the shelf is not owned (AC-012)."""
+    """Add a book with required title and author as not-read. Returns 'shelf full' when at
+    MAX_BOOKS_PER_SHELF, 'title and author are required' when missing, 'not found' if the shelf
+    is not owned (AC-022, AC-023)."""
     try:
         user = _current_user()
     except AuthError as exc:
         return _error_response(exc.error_code)
-
-    title = (body.title or "").strip()
-    author = (body.author or "").strip()
-    if not title or not author:
-        return _error_response(TITLE_AND_AUTHOR_REQUIRED)
 
     with SessionLocal() as db:
         try:
@@ -310,9 +298,11 @@ def post_shelves_by_shelf_id_books(path: PostShelvesByShelfIdBooksPath, body: Bo
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        book = Book(shelf_id=shelf.id, title=title, author=author, is_read=False)
-        db.add(book)
-        db.commit()
+        try:
+            book = add_book(db, shelf, body.title, body.author)
+        except ShelfError as exc:
+            return _error_response(exc.error_code)
+
         return BookOut(
             id=book.id, title=book.title, author=book.author, is_read=book.is_read
         ).model_dump(), 201
@@ -335,24 +325,19 @@ def patch_books_by_book_id(path: PatchBooksByBookIdPath, body: BookUpdateRequest
     except AuthError as exc:
         return _error_response(exc.error_code)
 
-    title = (body.title or "").strip()
-    author = (body.author or "").strip()
-    if not title or not author:
-        return _error_response(TITLE_AND_AUTHOR_REQUIRED)
-
     with SessionLocal() as db:
         try:
             book = _owned_book(db, path.book_id, user.id)
         except NotFoundError as exc:
             return _error_response(exc.error_code)
 
-        book.title = title
-        book.author = author
-        if body.is_read is not None:
-            book.is_read = body.is_read
-        db.commit()
+        try:
+            result = update_book(db, book, body.title, body.author, body.is_read)
+        except BookError as exc:
+            return _error_response(exc.error_code)
+
         return BookOut(
-            id=book.id, title=book.title, author=book.author, is_read=book.is_read
+            id=result.id, title=result.title, author=result.author, is_read=result.is_read
         ).model_dump(), 200
 
 
