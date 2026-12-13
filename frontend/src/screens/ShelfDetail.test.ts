@@ -4,15 +4,16 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import ShelfDetail from "./ShelfDetail.svelte";
 
-const { getMock, postMock, patchMock, navigateMock } = vi.hoisted(() => ({
+const { getMock, postMock, patchMock, deleteMock, navigateMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
   postMock: vi.fn(),
   patchMock: vi.fn(),
+  deleteMock: vi.fn(),
   navigateMock: vi.fn(),
 }));
 
 vi.mock("@/api/client", () => ({
-  api: { GET: getMock, POST: postMock, PATCH: patchMock },
+  api: { GET: getMock, POST: postMock, PATCH: patchMock, DELETE: deleteMock },
 }));
 
 vi.mock("@/lib/navigate", () => ({
@@ -23,6 +24,7 @@ beforeEach(() => {
   getMock.mockReset();
   postMock.mockReset();
   patchMock.mockReset();
+  deleteMock.mockReset();
   navigateMock.mockReset();
   getMock.mockResolvedValue({ data: { books: [] }, error: undefined });
 });
@@ -438,5 +440,89 @@ describe("ShelfDetail - edit a book", () => {
     expect(patchMock).not.toHaveBeenCalled();
     expect(screen.getByText("The Employees")).toBeTruthy();
     expect(screen.queryByText("Something else")).toBeNull();
+  });
+});
+
+describe("ShelfDetail - delete a book", () => {
+  it("[AC-030] removes a book from the shelf and it no longer appears in the list", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [
+          { id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false },
+          { id: "bk_2", title: "Kairos", author: "Jenny Erpenbeck", is_read: true },
+        ],
+      },
+      error: undefined,
+    });
+    deleteMock.mockResolvedValueOnce({ data: {}, error: undefined });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Delete "The Employees"' }));
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Delete book" }));
+    await tick();
+    await tick();
+
+    expect(deleteMock).toHaveBeenCalledWith("/books/{book_id}", {
+      params: { path: { book_id: "bk_1" } },
+    });
+    expect(screen.queryByText("The Employees")).toBeNull();
+    expect(screen.getByText("Kairos")).toBeTruthy();
+    expect(
+      screen.getByText('Deleted "The Employees". One space is free on this shelf.'),
+    ).toBeTruthy();
+  });
+
+  it("[AC-030] keeping the book on cancel does not call the delete endpoint and leaves it listed", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false }],
+      },
+      error: undefined,
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Delete "The Employees"' }));
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    await tick();
+
+    expect(deleteMock).not.toHaveBeenCalled();
+    expect(screen.getByText("The Employees")).toBeTruthy();
+  });
+
+  it("[AC-030] shows a retry message and keeps the book listed when the delete call fails", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        books: [{ id: "bk_1", title: "The Employees", author: "Olga Ravn", is_read: false }],
+      },
+      error: undefined,
+    });
+    deleteMock.mockResolvedValueOnce({
+      data: undefined,
+      error: { error: "not_found", message: "Book not found." },
+    });
+
+    render(ShelfDetail);
+    await tick();
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: 'Delete "The Employees"' }));
+    await tick();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Delete book" }));
+    await tick();
+    await tick();
+
+    expect(screen.getByText('"The Employees" could not be deleted. Try again.')).toBeTruthy();
+    expect(screen.getByText("The Employees")).toBeTruthy();
   });
 });
